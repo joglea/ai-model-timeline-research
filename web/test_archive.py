@@ -40,7 +40,9 @@ class PriceArchiveTests(unittest.TestCase):
         self.assertEqual(events('o3')[-1]['change_pct']['output'], -80)
         self.assertEqual(events('qwen-max')[-1]['change_pct'], {'input': -88, 'output': -84})
         self.assertEqual(events('qwen-max')[0]['change_pct'], {})
-        self.assertEqual(events('deepseek-v4-pro')[-1]['change_pct']['cached'], -90)
+        pro = {r['day']: r for r in events('deepseek-v4-pro')}
+        self.assertEqual(pro['2026-04-26']['change_pct']['cached'], -90)
+        self.assertEqual(pro['2026-06-01']['change_pct']['cached'], 0)
         self.assertEqual(events('deepseek-v4-pro', '高峰时段')[0]['change_pct'], {})
         self.assertTrue(all(r['url'].startswith('https://') and r['source'] for rs in history.values() for r in rs))
         self.assertTrue(all(r['kind']=='directory' for rs in history.values() for r in rs if r['authority']=='directory'))

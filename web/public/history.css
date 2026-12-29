@@ -70,6 +70,35 @@
 .ph-chart-title>div>div{font-size:12px;gap:10px;color:var(--sub);margin-top:4px}
 .ph-tag{display:inline-block;border:1px solid var(--line);color:var(--sub);background:var(--soft);font-size:11px;line-height:18px;padding:0 7px;border-radius:5px;white-space:nowrap}
 .ph-tag.official{color:var(--blue);border-color:transparent;background:var(--pale)}
+.ph-events{border-top:1px solid var(--border);margin-top:13px;padding-top:13px;font-size:13px}
+.ph-events>div{display:flex;align-items:center;justify-content:space-between;margin-bottom:5px}
+.ph-events>div button{font-size:12px;color:var(--blue);gap:3px}
+.ph-events .icon{height:14px;width:14px}
+.ph-events>small{display:block;color:var(--quiet);margin-top:5px;font-size:11.5px}
+.ph-switch{margin-top:10px;border-radius:7px;background:var(--soft);color:var(--sub);font-size:12px;padding:8px 10px;line-height:1.75}
+.ph-switch button{display:inline;color:var(--blue);font-weight:600;padding-inline:3px}
+.ph-events .ph-milestone{display:grid;grid-template-columns:98px 90px minmax(0,1fr) 96px 16px;width:100%;padding:9px 7px;gap:8px;align-items:center;text-align:left;font-variant-numeric:tabular-nums;border-radius:7px}
+.ph-milestone time,.ph-milestone .icon,.ph-milestone del{color:var(--quiet)}
+.ph-milestone span:nth-child(2){font-size:12px;color:var(--sub)}
+.ph-milestone:hover{background:var(--soft)}
+.ph-terms{flex-wrap:wrap;gap:6px}
+.ph-terms .ph-select{max-width:min(70%,375px);min-width:0}
+.ph-terms .ph-select span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ph-terms .ph-select+.ph-select{margin-left:auto}
+.ph-legend{gap:5px;flex-wrap:wrap}
+.ph-log .ph-delta.down,.ph-delta.down{color:#078268}
+.ph-log .ph-delta.up,.ph-delta.up{color:#cb4755}
+#ph-plot circle.ph-launch{stroke:#158562;fill:var(--panel);stroke-width:2.4px}
+@media(max-width:680px){
+ .ph-events .ph-milestone{grid-template-columns:79px 1fr 72px 14px;gap:3px;padding:7px 0;font-size:12px}
+ .ph-milestone span:nth-child(2){grid-column:1;grid-row:2;font-size:11px}
+ .ph-milestone span:nth-child(n+3),.ph-milestone .icon{grid-row:1/span 2}
+ .ph-milestone span:nth-child(3){grid-column:2;overflow-wrap:anywhere}
+ .ph-milestone span:nth-child(4){grid-column:3;text-align:right}
+ .ph-milestone .icon{grid-column:4}
+ .ph-milestone del{display:block}
+ .ph-events>small{line-height:1.6}
+}
 .ph-records{font-size:13px;color:var(--blue);padding:0 12px;border:1px solid var(--line);border-radius:8px;flex:none;height:34px}
 .ph-records:hover{background:var(--pale);border-color:var(--blue)}
 .ph-terms{margin-top:17px;min-height:24px;border-top:1px solid var(--border);padding-top:14px;color:var(--sub);font-size:12px}

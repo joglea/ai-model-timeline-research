@@ -53,7 +53,7 @@ function historyRange(days,metric,from,optionIndex=0){
   // Do not cross price-sheet, region, tier, billing-unit, or currency changes.
   if(rate)for(let i=samples.length-1;i>=0;i--){
     const s=samples[i],v=s.rev;
-    if(v.url!==rev.url||v.source!==rev.source||v.rank!==rev.rank)break;
+    if(rev.series?v.series!==rev.series:(v.series||v.url!==rev.url||v.source!==rev.source||v.rank!==rev.rank))break;
     const slot=optionIndex===0?v.options[0]:v.options.find(x=>x.key===option.key);
     const p=slot?.rates[metric];
     if(!p||slot.key!==option.key||p.code!==rate.code||p.terms!==rate.terms)break;
@@ -77,19 +77,95 @@ function orderPrices(a,b){
     a.m.name.localeCompare(b.m.name,'zh-CN',{numeric:true});
 }
 
+const archiveKind={launch:'首发价',change:'价格调整',version:'新版定价',promotion:'限时优惠',billing:'计费调整',added:'新增计费',capture:'历史报价',directory:'目录快照'};
+function archiveSeries(events,days,mid){
+  const groups=new Map();
+  for(const ev of events){
+    const key=JSON.stringify([ev.lane,ev.currency,ev.unit,ev.kind==='directory']);
+    if(!groups.has(key))groups.set(key,{key,lane:ev.lane,items:[],directory:ev.kind==='directory'});
+    groups.get(key).items.push(ev);
+  }
+  const output=[];
+  const tierOrder=t=>t==='标准'?0:t==='空闲时段'?1:t.startsWith('>')?4:t==='Batch'?5:2;
+  for(const group of groups.values()){
+    const {key,lane,items,directory}=group;
+    const samples=items.map(ev=>{
+      const rates={};
+      for(const [k,amount] of Object.entries(ev.prices))rates[k]={amount,code:ev.currency+'-'+ev.unit,terms:key};
+      const rev={...ev,series:key,rank:directory?20:ev.authority==='report'?45:100,options:[{key,label:lane,rates}]};
+      return {day:ev.day,rev,editions:[rev]};
+    });
+    const last=samples.at(-1);
+    // Join only reviewed standard tariffs. The site sample must continue the same price and billing basis.
+    if(!directory&&lane==='标准'&&last.rev.unit==='token'&&days.length){
+      const sample=days.at(-1).rev;
+      const matches=mid==='qwen-max'&&sample.source==='阿里云百炼模型价格'||
+        (/^(?:gpt-|o[134])/.test(mid)&&sample.source==='OpenAI 模型文档'&&sample.tables[0]?.caption==='文本')||
+        (mid.startsWith('claude-')&&sample.source==='Claude 标准定价');
+      if(matches&&sample.rank>55){
+        const base=historyRange(days,'input','');
+        const standard=last.rev.options[0].rates;
+        const start=base?.points[0]?.rev.options[0].rates;
+        if(['input','output'].every(k=>standard[k]&&start?.[k]?.code===standard[k].code&&start[k].amount===standard[k].amount)){
+          for(const p of base.points){
+            if(p.day<=last.day)continue;
+            const rates={};
+            for(const [k,r] of Object.entries(p.rev.options[0].rates))if(r)rates[k]={...r,terms:key};
+            const rev={...p.rev,series:key,options:[{key,label:lane,rates}]};
+            samples.push({day:p.day,rev,editions:[rev]});
+          }
+        }
+      }
+    }
+    output.push({key:lane,label:(directory?'目录':'历史')+' · '+lane,days:samples,directory,order:directory?10:tierOrder(lane)});
+  }
+  if(days.length)output.push({key:'daily',label:'每日采集',days,order:7,daily:true});
+  return output.sort((a,b)=>a.order-b.order);
+}
+function chooseSeries(row,metric,source,from,preferred=''){
+  const options=row.series.map(s=>{
+    if(s.directory||s.daily)return s;
+    if(source==='official')return {...s,days:s.days.filter(d=>d.rev.rank>55)};
+    if(source==='events')return {...s,days:s.days.filter(d=>d.rev.kind)};
+    return s;
+  });
+  const choices=options.filter(s=>{
+    if(!s.days.length)return false;
+    if(s.days.at(-1).day<from)return false;
+    const latest=s.days.at(-1).rev;
+    if(source==='daily')return s.daily;
+    if(source==='events')return !s.daily&&!s.directory;
+    if(source==='launch')return s.days.some(d=>d.rev.kind==='launch'&&d.day>=from);
+    if(source==='directory')return s.directory;
+    if(source==='official')return !s.directory&&s.days.every(d=>d.rev.rank>55);
+    if(source==='reference')return s.directory||s.daily&&latest.rank<=55;
+    return true;
+  });
+  if(!choices.length)return;
+  const supports=s=>s.days.at(-1).rev.options[0]?.rates[metric];
+  const pick=choices.find(s=>s.key===preferred)||choices.find(supports)||choices[0];
+  const stats=historyRange(pick.days,metric,from);
+  return {...row,choices,pick,days:pick.days,stats};
+}
+function bestMetric(choices,current){
+  const has=k=>choices.some(s=>s.days.at(-1).rev.options[0]?.rates[k]);
+  return has(current)?current:Object.keys(historyMetrics).find(has)||current;
+}
+
 const modelHistory=(()=>{
   const periods={'7':'近 7 天','30':'近 30 天','90':'近 90 天',all:'全部时间'};
-  const sources={all:'全部来源',official:'厂商报价',reference:'第三方参考'};
+  const sources={all:'全部来源',events:'历史定价',launch:'含首发价',official:'厂商报价',daily:'每日采集',directory:'目录快照',reference:'第三方参考'};
   const states={all:'全部',down:'降价',up:'涨价',flat:'持平',na:'暂无可比'};
-  const defaults={metric:'input',period:'30',vendor:'',source:'all',status:'all',model:'',tier:0};
+  const defaults={metric:'input',period:'all',vendor:'',source:'all',status:'all',model:'',tier:0,lane:''};
   const state={...defaults},size=12;
+  let autoMetric=false;
   let catalog,loading=false,error=false,observer,latestDay,selection,results=[],page=1,query='',lastFetch=0;
   const official=rev=>rev.rank>55;
-  const label=rev=>official(rev)?'厂商报价':rev.rank?'第三方参考':'原始记录';
+  const label=rev=>({archive:'官网存档',directory:'目录快照',report:'媒体报道',official:'厂商公告'})[rev.authority]||(official(rev)?'厂商报价':rev.rank?'第三方参考':'原始记录');
   const amount=p=>p?modelPrices.amount(p):'—';
   const code=p=>listUnits[p?.code]||'';
   const trend='<svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M3 3v17h18M6 8l5 5 4-4 6 6m-5 0h5v-5"/></svg>';
-  const entry=(m,small=false)=>m.spec?.api_price?.length?'<button class="ph-link'+(small?' ph-mini':'')+'" data-history="'+esc(m.id)+'" title="价格历史" aria-label="'+esc(m.name)+' 价格历史">'+trend+(small?'':'价格历史')+'</button>':'';
+  const entry=(m,small=false)=>m.has_archive||m.spec?.api_price?.length?'<button class="ph-link'+(small?' ph-mini':'')+'" data-history="'+esc(m.id)+'" title="价格历史" aria-label="'+esc(m.name)+' 价格历史">'+trend+(small?'':'价格历史')+'</button>':'';
   const deviate=s=>{
     if(s.state==='na')return !s.rate?'暂无该项':s.samples.length>1?'口径变化':'仅一次记录';
     if(!s.delta)return '持平';
@@ -99,8 +175,8 @@ const modelHistory=(()=>{
   const change=s=>'<span class="ph-delta '+s.state+'">'+deviate(s)+'</span>';
   const tag=rev=>'<span class="ph-tag '+(official(rev)?'official':'')+'">'+label(rev)+'</span>';
   const sourceLink=rev=>/^https:\/\//.test(rev.url)?refLink(rev.url,rev.source||'原始来源'):esc(rev.source||'原始来源');
-  const choose=(k,name,opts,extra='')=>'<label class="ph-select '+extra+'"><span>'+esc(opts[state[k]])+'</span>'+icon('chevron-down')+
-    '<select aria-label="'+name+'" data-ph-select="'+k+'">'+Object.entries(opts).map(([v,t])=>'<option value="'+esc(v)+'" '+(v===String(state[k])?'selected':'')+'>'+esc(t)+'</option>').join('')+'</select></label>';
+  const choose=(k,name,opts,extra='',active=state[k])=>'<label class="ph-select '+extra+'"><span>'+esc(opts[active])+'</span>'+icon('chevron-down')+
+    '<select aria-label="'+name+'" data-ph-select="'+k+'">'+Object.entries(opts).map(([v,t])=>'<option value="'+esc(v)+'" '+(v===String(active)?'selected':'')+'>'+esc(t)+'</option>').join('')+'</select></label>';
   function route(){
     const [view,params]=location.hash.slice(1).split('?');
     if(view!=='prices')return;
@@ -111,6 +187,8 @@ const modelHistory=(()=>{
     }
     if(db.vendors.some(v=>String(v.id)===q.get('vendor')))state.vendor=q.get('vendor');
     state.model=q.get('model')||'';
+    state.lane=q.get('lane')||'';
+    autoMetric=!!state.model&&!q.has('metric');
     if(/^\d{1,4}$/.test(q.get('tier')))state.tier=Number(q.get('tier'));
     page=1;
   }
@@ -123,15 +201,18 @@ const modelHistory=(()=>{
     if(loading)return;
     loading=true;error=false;
     try{
-      let data=snapshot?.priceHistory;
-      if(!data){
-        const response=await fetch('/api/price-history');
+      async function read(url){
+        const response=await fetch(url);
         if(!response.ok)throw Error('HTTP '+response.status);
-        data=await response.json();
+        return response.json();
       }
-      const items=db.models.filter(m=>data[m.id]?.length).map(m=>({m,days:historyDays(data[m.id])}));
-      latestDay=items.map(x=>x.days.at(-1)?.day).sort().at(-1);
-      catalog=items.filter(x=>x.days.length);
+      const [data,archive]=snapshot?[snapshot.priceHistory,snapshot.priceArchive||{}]:
+        await Promise.all([read('/api/price-history'),read('/api/price-archive')]);
+      catalog=db.models.filter(m=>data[m.id]?.length||archive[m.id]?.length).map(m=>{
+        const days=historyDays(data[m.id]||[]);
+        return {m,series:archiveSeries(archive[m.id]||[],days,m.id)};
+      });
+      latestDay=catalog.flatMap(x=>x.series.map(s=>s.days.at(-1).day)).sort().at(-1);
       lastFetch=Date.now();
     }catch(e){console.error(e);error=true;}
     finally{loading=false;}
@@ -158,7 +239,7 @@ const modelHistory=(()=>{
         const total=data.filter(r=>r.stats.state!=='na').length,down=data.filter(r=>r.stats.state==='down').length;
         return '<button data-ph-vendor="'+v.id+'" aria-pressed="'+(String(v.id)===state.vendor)+'"><span>'+
           (v.id?logo(v):icon('building-2'))+esc(v.name)+'</span><span>'+total+'</span><strong class="'+(down?'down':'')+'">'+down+'</strong></button>';
-      }).join('')+'<p>按首档原币价格统计，第三方报价变化不代表厂商官方调价。</p></aside>';
+      }).join('')+'<p>按原币和同一档位统计。目录变动不代表厂商调价。</p></aside>';
   }
   function draw(){
     observer?.disconnect();
@@ -169,23 +250,31 @@ const modelHistory=(()=>{
     }
     if(!latestDay){el.innerHTML='<div class="empty">还没有可用的历史报价。</div>';return;}
     const start=state.period==='all'?'':new Date(Date.parse(latestDay)-(+state.period-1)*86400000).toISOString().slice(0,10);
+    if(autoMetric){
+      autoMetric=false;
+      const row=catalog.find(x=>x.m.id===state.model);
+      const info=row&&chooseSeries(row,state.metric,state.source,start,state.lane);
+      if(info)state.metric=bestMetric(state.lane?[info.pick]:info.choices,state.metric);
+    }
     const words=st.query.toLowerCase().split(/\s+/).map(s=>s.replace(/[._-]/g,'')).filter(Boolean);
-    const vendors=catalog.filter(({m,days})=>words.every(w=>m.search.includes(w))&&
-      (state.source==='all'||official(days.at(-1).rev)===(state.source==='official')))
-      .map(r=>({...r,stats:historyRange(r.days,state.metric,start)})).filter(r=>r.stats);
+    const vendors=catalog.filter(({m})=>words.every(w=>m.search.includes(w)))
+      .map(r=>chooseSeries(r,state.metric,state.source,start)).filter(Boolean);
     const panel=section(vendors);
     const group=vendors.filter(r=>!state.vendor||String(r.m.vendor_id)===state.vendor);
     const matched=group.filter(r=>state.status==='all'||r.stats.state===state.status).sort(orderPrices);
     results=matched;
     let pos=matched.findIndex(r=>r.m.id===state.model);
-    if(pos<0){pos=0;state.tier=0;}
+    if(pos<0){pos=0;state.tier=0;state.lane='';}
     selection=matched[pos];
     if(selection){
-      const {m,days,stats}=selection;
-      if(!stats.rev.options[state.tier])state.tier=0;
-      selection.detail=state.tier?historyRange(days,state.metric,start,state.tier):stats;
+      const {m}=selection;
+      const picked=selection.choices.find(s=>s.key===state.lane)||selection.pick;
+      selection.picked=picked;
+      if(state.lane!==picked.key)state.lane='';
+      if(!picked.days.at(-1).rev.options[state.tier])state.tier=0;
+      selection.detail=historyRange(picked.days,state.metric,start,state.tier);
       state.model=m.id;page=Math.floor(pos/size)+1;
-    }else{state.model='';page=1;}
+    }else{state.model='';state.lane='';page=1;}
     const counts=Object.entries(states).map(([k,v])=>{
       const n=k==='all'?group.length:group.filter(r=>r.stats.state===k).length;
       return '<button data-ph-state="'+k+'" aria-pressed="'+(state.status===k)+'">'+v+' <b class="'+k+'">'+n+'</b></button>';
@@ -200,23 +289,56 @@ const modelHistory=(()=>{
     saveRoute();updateMonth();
     if(selection?.detail?.points.length)plot(selection.detail.points);
   }
-  function chart({m,detail:s}){
+  function chart({m,detail:s,picked,choices}){
     const {points,rev,rate,option}=s;
+    const lanes=Object.fromEntries(choices.map(c=>[c.key,c.label]));
+    const selector=choices.length>1?choose('lane','价格系列',lanes,'ph-tier',picked.key):'';
+    const next=choices.filter(c=>!c.directory&&!c.daily&&c!==picked&&c.days[0].day>s.latest).sort((a,b)=>a.days[0].day.localeCompare(b.days[0].day));
+    const later=next.filter(c=>c.days[0].day===next[0].days[0].day);
+    const split=later.length?'<div class="ph-switch">'+toDate(later[0].days[0].day)+' 起另有'+
+      later.map(c=>'<button data-ph-lane="'+esc(c.key)+'">'+esc(c.key)+'</button>').join('、')+'报价</div>':'';
+    const type=picked.directory?'目录报价':picked.daily?'每日采集':'历史定价';
+    const subtitle=picked.directory?'日期为目录更新日':picked.daily?'图中日期为采集日':'点击价格点查看出处';
     const options=Object.fromEntries(rev.options.map((o,i)=>[i,(i+1)+' · '+o.label]));
     const tier=rev.options.length>1?choose('tier','价格档位',options,'ph-tier'):'';
     const span=points.length?toDate(points[0].day)+' – '+toDate(s.latest):toDate(s.latest);
-    const plotArea=rate?'<div class="ph-measure"><div class="ph-price"><small>最新'+historyMetrics[state.metric]+'</small>'+
+    const plotArea=rate?'<div class="ph-measure"><div class="ph-price"><small>'+(rev.kind?'末次记录':'最新'+historyMetrics[state.metric])+'</small>'+
       '<b>'+amount(rate)+'</b><span>/ '+esc(modelPrices.unit(rate))+'</span>'+change(s)+'</div>'+
-      '<div class="ph-range"><b>'+span+'</b><small>'+points.length+' 个采集日 · '+s.events.length+' 次变价</small></div></div>'+
-      '<div id="ph-plot" role="slider" tabindex="0" aria-label="'+esc(m.name)+' 价格走势图，左右键切换采集日，回车查看原始报价" aria-valuemin="1" aria-valuemax="'+points.length+'"></div>'+
-      '<div class="ph-legend"><button id="ph-point"></button><small>'+(points.length===1?'仅有一个可比采集日':points.length<s.samples.length?'仅展示最近连续同口径报价':'图中日期为采集日')+'</small></div>':
+      '<div class="ph-range"><b>'+span+'</b><small>'+points.length+' 条记录 · '+s.events.length+' 次变价</small></div></div>'+
+      '<div id="ph-plot" role="slider" tabindex="0" aria-label="'+esc(m.name)+' 价格走势图，左右键切换日期，回车查看原始报价" aria-valuemin="1" aria-valuemax="'+points.length+'"></div>'+
+      '<div class="ph-legend"><button id="ph-point"></button><small>'+(points.length===1?'仅一条可比记录':points.length<s.samples.length?'仅展示最近同口径报价':subtitle)+'</small></div>':
       '<div class="ph-unavailable">'+trend+'<b>这一档没有可比较的'+historyMetrics[state.metric]+'</b><p>可切换计费项或查看原始价表。</p></div>';
     return '<section class="ph-chart ph-card" aria-label="价格走势"><div class="ph-chart-top"><div class="ph-chart-title">'+
       '<span class="mc-logo">'+logo(m.vendor)+'</span><div><button data-model="'+esc(m.id)+'">'+esc(m.name)+'</button>'+
       '<div>'+esc(m.vendor.name)+tag(rev)+'</div></div></div>'+
       '<button class="ph-records" data-ph="records">'+icon('history')+'历史报价</button></div>'+
-      '<div class="ph-terms"><span>'+historyMetrics[state.metric]+'走势</span>'+tier+'</div>'+plotArea+
-      '<div class="ph-caption"><span>'+sourceLink(rev)+'</span><span title="'+esc(option?.label)+'">'+(tier?'按所选档位绘制':esc(option?.label))+'</span></div></section>';
+      '<div class="ph-terms"><span>'+historyMetrics[state.metric]+'走势</span>'+selector+tier+'</div>'+plotArea+
+      '<div class="ph-caption"><span>'+sourceLink(rev)+'</span><span title="'+esc(option?.label)+'">'+(tier?'按所选档位绘制':type+' · '+esc(option?.label))+'</span></div>'+
+      milestones(s,picked)+split+'</section>';
+  }
+  function movement(rev,k){
+    const before=rev.previous_prices?.[k],after=rev.prices?.[k];
+    if(before==null||after==null||before===after)return '';
+    const delta=after-before;
+    return change({state:delta<0?'down':'up',delta,pct:rev.change_pct[k]??null});
+  }
+  function milestones(s,picked){
+    if(picked.daily)return '';
+    const k=state.metric,all=s.samples.filter(({rev:r})=>r.kind&&r.prices[k]!=null);
+    const first=all[0];
+    if(!first)return '';
+    const changed=all.filter(x=>x===first||movement(x.rev,k)||x.rev.kind==='billing');
+    const visible=changed.length>4?[first,...changed.slice(-3)]:changed;
+    const body=visible.map(({day,rev:r})=>{
+      const rate=r.options[0].rates[k],prev=r.previous_prices[k];
+      const old=prev!=null&&prev!==rate.amount?'<del>'+amount({...rate,amount:prev})+'</del> → ':'';
+      return '<button class="ph-milestone" data-ph-day="'+day+'"><time>'+toDate(day)+'</time><span>'+archiveKind[r.kind]+
+        '</span><span>'+old+'<b>'+amount(rate)+'</b></span><span>'+movement(r,k)+'</span>'+icon('chevron-right')+'</button>';
+    }).join('');
+    return '<div class="ph-events"><div><b>'+(picked.directory?'目录变动':'历史价格节点')+'</b>'+
+      '<button data-ph="records">全部记录 '+s.samples.length+icon('chevron-right')+'</button></div>'+body+
+      (picked.directory?'<small>按目录更新时间展示，可能包含渠道报价变化和资料修正。</small>':
+      '<small>按同档前价计算涨跌。'+(all.some(x=>x.rev.kind==='capture')?'“历史报价”按可查记录日标记。':'')+'点选日期可核对原文。</small>')+'</div>';
   }
 
   function plot(points){
@@ -233,13 +355,13 @@ const modelHistory=(()=>{
     function focus(i){
       selected=Math.max(0,Math.min(i,last));
       const p=points[selected],pos=positions[selected];
-      const value=toDate(p.day)+' · '+amount(p.rate);
+      const value=toDate(p.day)+' · '+(archiveKind[p.rev.kind]||'采集价')+' · '+amount(p.rate);
       area.setAttribute('aria-valuenow',selected+1);
       area.setAttribute('aria-valuetext',value);
       $('#ph-guide').setAttribute('transform','translate('+pos.x+',0)');
       $('#ph-focus').setAttribute('cy',pos.y);
       readout.dataset.phDay=p.day;
-      readout.innerHTML=value+' '+icon('chevron-right');
+      readout.innerHTML=value+' '+movement(p.rev,state.metric)+icon('chevron-right');
       readout.title='查看当天原始报价';
     }
     function paint(){
@@ -271,13 +393,15 @@ const modelHistory=(()=>{
       };
       for(let i=0;i<=last;i++){
         const p=positions[i];
-        if(i&&dates[i]-dates[i-1]>86400000){
+        if(i&&(dates[i]-dates[i-1]>86400000||points[i-1].rev.kind&&!points[i].rev.kind)){
           finish();
           const before=positions[i-1];
-          strokes+='<line class="ph-gap" x1="'+before.x+'" y1="'+before.y+'" x2="'+p.x+'" y2="'+p.y+'"/>';
+          const announced=points[i].rev.kind&& !['directory','capture'].includes(points[i].rev.kind);
+          strokes+=announced?'<polyline class="ph-stroke" points="'+before.x+','+before.y+' '+p.x+','+before.y+' '+p.x+','+p.y+'"/>':
+            '<line class="ph-gap" x1="'+before.x+'" y1="'+before.y+'" x2="'+p.x+'" y2="'+p.y+'"/>';
         }
         segment.push(p);
-        if(last<22||!i||i===last||values[i]!==values[i-1])dots+='<circle class="ph-dot" cx="'+p.x+'" cy="'+p.y+'" r="3.8"/>';
+        if(last<22||!i||i===last||values[i]!==values[i-1])dots+='<circle class="ph-dot '+(points[i].rev.kind==='launch'?'ph-launch':'')+'" cx="'+p.x+'" cy="'+p.y+'" r="3.8"/>';
       }
       finish();
       area.innerHTML='<svg width="100%" height="100%" aria-hidden="true"><defs><linearGradient id="ph-fade" x1="0" y1="0" x2="0" y2="1">'+
@@ -310,15 +434,15 @@ const modelHistory=(()=>{
   function table(rows){
     const pages=Math.ceil(rows.length/size);
     const pageBtn=(n,title,disabled)=>'<button class="ph-page" data-ph-page="'+n+'" '+(disabled?'disabled':'')+'>'+title+'</button>';
-    return '<section class="ph-card ph-sheet"><div class="ph-sheet-top"><h2>价格变化</h2><span>首档'+historyMetrics[state.metric]+' · '+rows.length+' 个模型</span>'+
-      '<small>降幅优先</small></div><div class="ph-table"><table><thead><tr><th>模型</th><th>期初价</th><th>最新价</th><th>区间涨跌</th><th>最近变价</th></tr></thead><tbody>'+
+    return '<section class="ph-card ph-sheet"><div class="ph-sheet-top"><h2>价格变化</h2><span>'+historyMetrics[state.metric]+' · '+rows.length+' 个模型</span>'+
+      '<small>降幅优先</small></div><div class="ph-table"><table><thead><tr><th>模型</th><th>期初价</th><th>末次记录</th><th>区间涨跌</th><th>变价记录日</th></tr></thead><tbody>'+
       rows.slice((page-1)*size,page*size).map(({m,stats:s})=>'<tr class="'+(state.model===m.id?'ph-current':'')+'">'+
         '<th scope="row"><button data-ph-model="'+esc(m.id)+'"><span class="mc-logo">'+logo(m.vendor)+'</span><span><b>'+esc(m.name)+'</b><small>'+
         esc(m.vendor.name)+' · '+label(s.rev)+'</small></span></button></th>'+
         '<td>'+(s.points.length>1?amount(s.points[0].rate):'—')+'</td><td>'+amount(s.rate)+'<small>'+esc(code(s.rate).split(' / ')[1]||'')+'</small></td>'+
         '<td>'+change(s)+'</td><td>'+(s.events.length?toDate(s.events.at(-1).day):'—')+'</td></tr>').join('')+
       '</tbody></table></div>'+(pages>1?'<div class="ph-pager">'+pageBtn(page-1,'上一页',page===1)+'<span>'+page+' / '+pages+'</span>'+pageBtn(page+1,'下一页',page===pages)+'</div>':'')+'</section>'+
-      '<p class="ph-note">按原币报价比较区间内首末两次可比记录，不受汇率影响。每天取北京时间最后一次成功采集的报价。同一来源、单位和档位才计入涨跌。图中虚线表示中间缺少采集记录，采集日可能晚于实际调价日。</p>';
+      '<p class="ph-note">每个模型优先展示历史定价，其次为每日采集和第三方目录。区间涨跌按所选范围内同币种、同档位的首末报价计算，节点涨跌按同档前价计算。历史定价包含官网公告、存档和媒体报道。每日取北京时间最后一次采集价。虚线表示未连续观察，变价记录日可能晚于实际生效日。历史记录不代表仍可调用。</p>';
   }
   function rawTables(rev){
     return rev.tables.map(t=>'<p class="cost-label">'+esc(t.caption||'报价表')+'</p><div class="cost-grid" tabindex="0"><table><thead><tr>'+
@@ -333,28 +457,41 @@ const modelHistory=(()=>{
       const found=s.samples.find(x=>x.day===day);
       if(!found)return;
       show(head('原始报价 · '+toDate(day))+
-        '<button class="ph-back" data-ph="records">'+icon('arrow-left')+'全部采集日</button>'+
+        '<button class="ph-back" data-ph="records">'+icon('arrow-left')+'全部记录</button>'+
         found.editions.slice().reverse().map((rev,i)=>{
+          if(rev.kind){
+            const rows=Object.entries(rev.options[0].rates).map(([k,p])=>{
+              const prev=rev.previous_prices[k];
+              return '<tr><th>'+historyMetrics[k]+'</th><td>'+(prev==null?'—':amount({...p,amount:prev}))+
+                '</td><td>'+amount(p)+'</td><td>'+(movement(rev,k)||(prev!=null?'持平':'—'))+'</td></tr>';
+            }).join('');
+            const rate=Object.values(rev.options[0].rates)[0];
+            return '<p class="spec-tip">'+archiveKind[rev.kind]+' · '+esc(rev.lane)+' · '+esc(code(rate))+'</p>'+
+              '<div class="cost-grid"><table><thead><tr><th>计费项</th><th>前价</th><th>本次报价</th><th>涨跌</th></tr></thead><tbody>'+rows+'</tbody></table></div>'+
+              '<p class="spec-tip">'+esc(rev.note||'')+'</p><div class="cost-source">'+tag(rev)+sourceLink(rev)+'</div>'+
+              (rev.reference?'<div class="cost-source">'+refLink(rev.reference,rev.reference.includes('lmprices.com')?'LM Prices 历史索引':'交叉核对')+'</div>':'')+
+              (rev.kind==='directory'?'<p class="spec-tip">目录文件更新日，第三方快照仅供参考。</p>':'');
+          }
           const time=rev.checked.startsWith(day)?rev.checked:rev.at.startsWith(day)?rev.at:'';
           const when=time?' · '+time.slice(11,16):'';
           const content='<div class="cost-source">'+sourceLink(rev)+tag(rev)+'</div>'+rawTables(rev);
           return i?'<details class="cost-extra"><summary>当日较早版本'+when+'</summary>'+content+'</details>':
             '<p class="spec-tip">当日最后记录'+when+'（北京时间）</p>'+content;
-        }).join('')+'<p class="spec-tip">保留采集时的原币、单位和适用条件。价表修订也可能来自来源或解析方式的变化。</p>');
+        }).join('')+(found.rev.kind?'':'<p class="spec-tip">保留采集时的原币、单位和适用条件。价表修订也可能来自来源或解析方式的变化。</p>'));
       return;
     }
     const history=s.samples.slice().reverse();
     const items=history.slice(offset,offset+30);
     const rows=items.map(x=>{
       const option=state.tier?x.rev.options.find(o=>o.key===s.option?.key):x.rev.options[0];
-      return '<tr><th><button data-ph-day="'+x.day+'">'+toDate(x.day)+'</button><small>'+label(x.rev)+(x.editions.length>1?' · '+x.editions.length+' 版':'')+'</small></th>'+
+      return '<tr><th><button data-ph-day="'+x.day+'">'+toDate(x.day)+'</button><small>'+(archiveKind[x.rev.kind]||'采集价')+' · '+label(x.rev)+(x.editions.length>1?' · '+x.editions.length+' 版':'')+'</small></th>'+
         Object.keys(historyMetrics).map(k=>{
           const p=option?.rates[k];
-          return '<td>'+amount(p)+(p?'<small>'+esc(modelPrices.unit(p))+'</small>':'')+'</td>';
+          return '<td>'+amount(p)+(p?'<small>'+esc(modelPrices.unit(p))+'</small>'+movement(x.rev,k):'')+'</td>';
         }).join('')+'</tr>';
     }).join('');
-    show(head('历史报价')+'<p class="spec-tip">'+history.length+' 个采集日 · '+esc(state.tier?s.option.label:'各日首档')+'。点击日期查看完整价表和来源。</p>'+
-      '<div class="cost-grid ph-log" tabindex="0"><table><thead><tr><th>采集日</th><th>输入</th><th>输出</th><th>缓存读取</th><th>服务单价</th></tr></thead><tbody>'+rows+'</tbody></table></div>'+
+    show(head('历史报价')+'<p class="spec-tip">'+history.length+' 条记录 · '+esc(state.tier?s.option.label:selection.picked.label)+'。点击日期查看计价条件和来源。</p>'+
+      '<div class="cost-grid ph-log" tabindex="0"><table><thead><tr><th>日期</th><th>输入</th><th>输出</th><th>缓存读取</th><th>服务单价</th></tr></thead><tbody>'+rows+'</tbody></table></div>'+
       (history.length>30?'<div class="ph-pager"><button data-ph-offset="'+(offset-30)+'" '+(!offset?'disabled':'')+'>上一页</button><span>'+ (offset+1)+'–'+(offset+items.length)+' / '+history.length+'</span><button data-ph-offset="'+(offset+30)+'" '+(offset+items.length>=history.length?'disabled':'')+'>下一页</button></div>':''));
   }
   function click(b){
@@ -366,9 +503,11 @@ const modelHistory=(()=>{
       const basic=listRates(m.spec?.api_price);
       const metric=Object.keys(historyMetrics).find(k=>basic[k])||'input';
       Object.assign(state,defaults,{model:m.id,metric,period:'all'});
+      autoMetric=true;
       st.view='prices';clearFilters();saveRoute();render();toTop();return true;
     }
     if(st.view!=='prices')return false;
+    if(d.phLane){switchLane(d.phLane);draw();return true;}
     if(d.ph==='retry'){load();draw();return true;}
     if(d.phDay||d.ph==='records'||d.phOffset!==undefined){records(d.phDay,Number(d.phOffset)||0);return true;}
     if(d.ph==='reset'){
@@ -377,10 +516,11 @@ const modelHistory=(()=>{
     }
     if(d.phModel){
       state.model=d.phModel;
+      autoMetric=state.status==='all';
     }else if(d.phMetric){
       state.metric=d.phMetric;
       if(selection?.detail?.option?.rates[state.metric]){draw();return true;}
-      if(!selection?.stats.rev.options[0]?.rates[state.metric])state.model='';
+      if(!selection?.choices.some(x=>x.days.at(-1).rev.options[0]?.rates[state.metric]))state.model='';
     }else if(d.phVendor!==undefined){
       state.vendor=d.phVendor;state.model='';
     }else if(d.phState){
@@ -390,18 +530,26 @@ const modelHistory=(()=>{
       if(!target)return true;
       state.model=target.m.id;
     }else return false;
-    state.tier=0;
+    state.tier=0;state.lane='';
     draw();
     if(d.phModel||d.phPage||d.phVendor!==undefined)$('.ph-counts')?.scrollIntoView({block:'start'});
     return true;
+  }
+  function switchLane(key){
+    const picked=selection?.choices.find(c=>c.key===key);
+    if(!picked)return;
+    state.lane=key;state.tier=0;
+    state.metric=bestMetric([picked],state.metric);
   }
   function changeControl(b){
     const key=b.dataset.phSelect;
     if(!key||st.view!=='prices')return;
     if(key==='tier')state.tier=Number(b.value);
+    else if(key==='lane')switchLane(b.value);
     else{
+      state.lane='';
       state[key]=b.value;state.tier=0;
-      if(key==='vendor'||key==='source')state.model='';
+      if(key==='vendor')state.model='';
     }
     draw();
     $('[data-ph-select="'+key+'"]')?.focus({preventScroll:true});

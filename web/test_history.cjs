@@ -4,8 +4,8 @@ const test=require('node:test');
 const assert=require('node:assert/strict');
 const vm=require('node:vm');
 const read=name=>fs.readFileSync(path.join(__dirname,name),'utf8');
-const {historyRange,historyDays,orderPrices}=vm.runInNewContext(
-  read('public/prices.js')+'\n'+read('public/history.js')+'\n({historyRange,historyDays,orderPrices})'
+const {historyRange,historyDays,orderPrices,archiveSeries,chooseSeries,bestMetric}=vm.runInNewContext(
+  read('public/prices.js')+'\n'+read('public/history.js')+'\n({historyRange,historyDays,orderPrices,archiveSeries,chooseSeries,bestMetric})'
 );
 function revision(id,days,price,other={}){
   return {id,days,url:'https://example.com/price',rank:100,source:'Provider',
@@ -101,6 +101,53 @@ test('all public snapshot revisions are accessible without synthesizing unsample
       const summary=historyRange(days,metric,'');
       assert.ok(summary.pct===null||Number.isFinite(summary.pct));
       if(summary.state==='down')assert.ok(summary.now<summary.first);
+    }
+  }
+});
+
+const published=JSON.parse(read('ModelLog.html').match(/const snapshot=(\{.+\});\r?\n/)[1]);
+function timeline(mid){
+  const records=historyDays(published.priceHistory[mid]||[]);
+  return {series:archiveSeries(published.priceArchive[mid]||[],records,mid)};
+}
+test('compare historical rates by tier without treating separate sources as price cuts',()=>{
+  const qwen=timeline('qwen-max');
+  const base=chooseSeries(qwen,'input','events','');
+  assert.equal(base.stats.first,40);
+  assert.ok(Math.abs(base.stats.pct+94)<1e-6);
+  assert.deepEqual(Array.from(base.stats.events,x=>x.day),['2024-09-19','2025-02-07']);
+  assert.equal(chooseSeries(qwen,'output','events','','Batch').stats.now,4.8);
+  assert.equal(chooseSeries(qwen,'input','events','2025-02-08'),undefined);
+  assert.equal(chooseSeries(qwen,'input','daily','').stats.first,2.4);
+  const initial={series:qwen.series.map(s=>({...s,days:s.days.filter(d=>d.day<='2026-12-29')}))};
+  const daily=chooseSeries(initial,'input','all','').stats;
+  assert.equal(daily.points.length,base.stats.points.length+2);
+  assert.equal(daily.events.length,2);
+  assert.equal(chooseSeries(initial,'input','all','2026-12-20').stats.pct,0);
+});
+test('retain launch evidence, date uncertainty, cache discounts and non-token prices',()=>{
+  assert.equal(chooseSeries(timeline('o3'),'input','launch','').stats.pct,-80);
+  const mini=chooseSeries(timeline('o1-mini'),'input','events','');
+  assert.equal(mini.stats.rev.kind,'capture');
+  assert.equal(mini.stats.latest,'2025-02-01');
+  const pro=timeline('deepseek-v4-pro');
+  assert.equal(chooseSeries(pro,'cached','events','').stats.pct,-97.5);
+  assert.equal(chooseSeries(pro,'cached','official','').stats.now,1);
+  assert.equal(chooseSeries(pro,'cached','events','','高峰时段').stats.now,0.3);
+  const image=timeline('dall-e-3');
+  assert.equal(bestMetric(image.series,'input'),'service');
+  assert.equal(chooseSeries(image,'service','events','').stats.rate.code,'USD-image');
+});
+test('the offline archive keeps every public model and unique series choices',()=>{
+  const ids=new Set(published.models.map(m=>m.id));
+  for(const [mid,events] of Object.entries(published.priceArchive)){
+    assert.ok(ids.has(mid));
+    const row=timeline(mid);
+    assert.equal(row.series.length,new Set(row.series.map(s=>s.key)).size,mid);
+    assert.equal(row.series.flatMap(s=>s.days).filter(d=>d.rev.kind).length,events.length);
+    for(const s of row.series){
+      assert.ok(!s.days.some((d,i)=>i&&s.days[i-1].day>=d.day));
+      if(s.directory)assert.ok(s.days.every(d=>d.rev.kind==='directory'));
     }
   }
 });
