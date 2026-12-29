@@ -27,6 +27,14 @@
 - `price_log.py` 在 SQLite 的 `price_history` 表中保留每版原始价表与来源链接。`price_observations` 按价表版本和采集日保存检查时间、来源名称和优先级。价格不变时复用版本，采集失败、该次没有报价或低优先级报价未被采用时不写入当天的观察记录。安装升级只迁移已有记录及有来源证据的报价日期。
 - 每日采集和 `python -X utf8 collect.py --specs-only` 都会更新每日记录。线上分别读取 `/api/price-history` 和 `/api/price-archive`，离线版保留导出时的历史快照。执行 `python -X utf8 -m unittest test_modellog test_archive` 和 `node --test test_history.cjs test_timeline.cjs test_compare.cjs test_list.cjs test_cost.cjs` 可检查导入、迁移、重复采集、异常回滚与涨跌计算。
 
+## 模型降价排行榜
+
+[降价排行](https://modellog.xai-router.com/#ranking)默认按输入价累计降幅从高到低排列，只显示净降价的模型。选择近 7 天、30 天、90 天或累计降幅可重新排名。可按厂商、模型类型、来源和搜索词组合筛选。「全部可比」还会列出持平和涨价的模型。点击模型名称或「对比前 3 名」可查看相应档位的完整历史。
+
+- 与价格走势图共享默认报价系列、档位和计费条件，每个模型只出现一次。降幅按原币未舍入金额计算，同降幅并列。目录快照和第三方报价只供参考，可用「厂商报价」过滤。
+- 截止日为库内最新报价日，近 N 天以 N 天前的收盘报价为基准，缺少当天记录时用其后的首条可比报价。若区间内首条是有明确前价的调价事件，可使用同档上一次报价。过期快照不向后填充。累计降幅以同档最早可比记录为基准。基准为零、区间内没有新报价或记录不足时不排名。
+- [按调用费用排名](https://modellog.xai-router.com/#ranking?metric=cost&in=10000&out=1000&hit=50&calls=100)复用 API 费用计算器和历史档位规则。用量在所有日期保持不变，正的日调用次数和每月天数只影响金额，不影响降幅。运行 `node --test test_ranking.cjs` 可检查日期边界、筛选、同名次和费用换算。
+
 ## 多模型价格走势
 
 在「模型对比」中选择「价格走势」，或在「价格历史」里把不同厂商的模型加入对比，点击「对比走势」。[查看四家厂商的历史输入价](https://modellog.xai-router.com/#models?ids=qwen-max,o3,gemini-1-5-flash,deepseek-v4-pro&chart=price&currency=CNY)。

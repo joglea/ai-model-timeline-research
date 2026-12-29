@@ -160,6 +160,7 @@ const modelPrices=(()=>{
     return raw.split(' / ').map(v=>Number.isFinite(Number(v))?amount(price({amount:Number(v),code:currency+'-token'})):v).join(' / ');
   }
   function redraw(){
+    if(st.view==='ranking')return modelRanking.recalculate();
     if(!['list','models'].includes(st.view))return;
     const grid=$('.ml-grid'),top=grid?.scrollTop;
     if(st.view==='list')modelList.render();else modelCompare.render();

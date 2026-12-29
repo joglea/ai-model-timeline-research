@@ -1,0 +1,136 @@
+/* Keep all seven sections on one row above the mobile navigation breakpoint. */
+@media(min-width:761px) and (max-width:1260px){
+ .header-inner{gap:clamp(12px,1.8vw,22px)}
+ nav{gap:clamp(10px,1.6vw,20px)}
+ nav button{font-size:14px;white-space:nowrap}
+ .search{width:clamp(150px,17vw,210px)}
+}
+@media(min-width:761px) and (max-width:970px){
+ .header-inner{gap:10px}
+ nav{gap:10px}
+ nav button{font-size:13px}
+ .search{width:135px}
+ .header-tools{gap:4px}
+}
+@media(min-width:761px) and (max-width:820px){
+ .header-inner{gap:8px}
+ nav{gap:7px}
+ .search{width:108px}
+ .search kbd{display:none}
+}
+.rk-view{--cut-ink:#087955;--cut-line:#28ac83;--up-ink:#cb4a35}
+:root[data-theme=dark] .rk-view{--cut-ink:#59d7ae;--cut-line:#4cbd9d;--up-ink:#ff9685}
+.rk-view .hero{height:119px}
+.rk-view #main{margin-top:22px}
+.rk-view #work{display:block}
+.rk-view #results{margin-top:15px}
+.rk-board{background:var(--panel);border:1px solid var(--border);border-radius:16px;box-shadow:var(--shadow);overflow:hidden;font-variant-numeric:tabular-nums}
+.rk-filters,.rk-head,.rk-head>div,.rk-model,.rk-pager,.rk-link{display:flex;align-items:center}
+.rk-filters{gap:9px}
+.rk-reset{font-size:13px;color:var(--sub);padding:6px}
+.rk-reset:hover,.rk-table a:hover,.rk-sort:hover{color:var(--blue)}
+.rk-board .fx-strip{padding:12px 18px;flex-wrap:wrap}
+.rk-board .tc-tabs{margin-left:auto}
+.rk-board .tc-tabs button{gap:7px}
+.rk-board .tc-tabs span{font-size:11px;padding:2px 5px;min-width:18px;border-radius:6px;background:var(--panel)}
+.rk-board .tc-tabs [aria-pressed=true] span{background:var(--pale)}
+.rk-head{justify-content:space-between;gap:10px;flex-wrap:wrap;padding:14px 18px;font-size:12px;color:var(--sub)}
+.rk-head>div{gap:13px}
+.rk-head b{font-size:16px;font-weight:650;color:var(--ink)}
+.rk-head strong{color:var(--cut-ink);font-weight:600}
+.rk-link,.rk-sort,.rk-toggle{font-size:12px;color:var(--sub);gap:4px;white-space:nowrap}
+.rk-link{color:var(--blue);text-decoration:none;background:var(--pale);border-radius:8px;padding:6px 10px;font-weight:550}
+.rk-link:hover{box-shadow:inset 0 0 0 1px var(--blue)}
+.rk-head .icon{width:15px;height:15px}
+.rk-toggle:before{content:"";width:12px;height:12px;border-radius:4px;border:1px solid var(--line);background:var(--panel)}
+.rk-toggle[aria-pressed=true]:before{background:var(--blue);border-color:var(--blue);box-shadow:inset 0 0 0 2px var(--panel)}
+.rk-table{width:100%;table-layout:fixed;line-height:1.45;border-spacing:0;font-size:13px;text-align:left}
+.rk-table tr>*{padding:13px 9px;vertical-align:middle;border-top:1px solid var(--border);overflow-wrap:anywhere}
+.rk-table thead th{color:var(--sub);background:var(--soft);font-size:12px;font-weight:550;padding-block:10px}
+.rk-table thead th:first-child,.rk-place{width:6%;text-align:center}
+.rk-table thead th:nth-child(2){width:24%}
+.rk-table thead th:nth-child(3),.rk-table thead th:nth-child(4){width:12%}
+.rk-table thead th:last-child,.rk-actions{width:8%;text-align:center}
+.rk-table thead button{font-weight:inherit;white-space:nowrap;gap:5px}
+.rk-table thead button span{color:var(--quiet)}
+.rk-table thead th:not([aria-sort=none]) button,.rk-table thead button:hover,.rk-table thead th:not([aria-sort=none]) button span{color:var(--blue)}
+.rk-table tbody tr:hover{background:var(--soft)}
+.rk-place span{display:inline-grid;place-items:center;width:28px;height:28px;font-size:13px;font-weight:650;color:var(--sub);border-radius:8px}
+.rk-place .rk-p1{color:#966003;background:#ffedb9}
+.rk-place .rk-p2{color:#496077;background:#e3ebf5}
+.rk-place .rk-p3{color:#a74d22;background:#ffe5d4}
+.rk-model{gap:10px}
+.rk-model>div{min-width:0}
+.rk-model a{color:var(--ink);font-size:14px;text-decoration:none;font-weight:650}
+.rk-model small,.rk-quote span{display:block;font-size:11.5px;color:var(--sub);font-weight:400;line-height:1.5;margin-top:2px}
+.rk-model small{white-space:nowrap;text-overflow:ellipsis;overflow:hidden}
+.rk-model small.fee-warn{color:#b66818}
+.rk-quote b{font-weight:580}
+.rk-quote small,.rk-value small{display:none}
+.rk-value{position:relative;color:var(--quiet);font-size:12px}
+.rk-value b{font-weight:500}
+.rk-cut{color:var(--cut-ink)}
+.rk-up{color:var(--up-ink)}
+.rk-current{background:color-mix(in srgb,var(--blue) 3%,transparent)}
+.rk-current b{font-weight:700;font-size:14px}
+.rk-current i{height:4px;border-radius:4px;position:absolute;top:calc(50% + 16px);left:9px;width:calc(100% - 23px);background:linear-gradient(to right,var(--cut-line) var(--cut),var(--border) var(--cut))}
+.rk-pager{padding:14px;justify-content:center;gap:14px;font-size:12px;color:var(--sub);border-top:1px solid var(--border)}
+.rk-pager button:disabled{opacity:.45;cursor:default}
+.rk-note,.rk-empty{font-size:12px;color:var(--sub);line-height:1.85;margin-top:13px}
+.rk-empty{text-align:center;padding:50px 10px;font-size:14px}
+.rk-empty button{margin:4px}
+@media(max-width:1050px){
+ .rk-table tr>*{padding-inline:6px}
+ .rk-table thead button{gap:2px;font-size:11px}
+ .rk-table thead th:last-child{width:6%}
+ .rk-actions .mc-pick span{display:none}
+ .rk-current i{left:6px;width:calc(100% - 15px)}
+ .rk-board .tc-tabs button{padding-inline:8px}
+}
+@media(max-width:890px){
+ .rk-table,.rk-table tbody{display:block}
+ .rk-table thead{display:none}
+ .rk-table tbody tr{display:grid;position:relative;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px 0;padding:14px 16px 16px;border-top:1px solid var(--border)}
+ .rk-table tr>*{border:none;padding:0}
+ .rk-table th{grid-column:1/-1;padding:0 40px}
+ .rk-place,.rk-actions{position:absolute;top:15px;width:auto}
+ .rk-place{left:16px}
+ .rk-actions{right:16px}
+ .rk-quote{grid-column:span 2;font-size:14px}
+ .rk-quote small,.rk-value small{display:block;color:var(--sub);font-size:11.5px;font-weight:400;margin-bottom:3px}
+ .rk-value{background:var(--soft);padding:8px 3px 10px!important;text-align:center}
+ .rk-current{background:var(--pale)}
+ .rk-current small{color:var(--blue)}
+ .rk-current i{top:auto;bottom:4px;height:3px;left:9px;width:calc(100% - 18px)}
+ .rk-view #toolbar{display:grid;grid-template-columns:minmax(0,1fr);gap:10px}
+ .rk-view #toolbar .tc-tabs button,.rk-filters .ph-select{flex:1}
+ .rk-board .fx-strip{padding:11px 14px;gap:10px}
+ .rk-board .fx-strip .tc-tabs{order:3;width:100%}
+ .rk-board .tc-tabs button{flex:1;justify-content:center}
+}
+@media(max-width:600px){
+ .rk-view .hero{height:100px}
+ .rk-view #main{margin-top:13px}
+ .rk-view #results{margin-top:10px}
+ .rk-filters,.rk-head>div{gap:6px}
+ .rk-filters .ph-select{padding-inline:6px;gap:2px}
+ .rk-reset{font-size:12px;padding-inline:0}
+ .rk-board .tc-tabs button{font-size:12px;padding-inline:2px;gap:3px}
+ .rk-head{padding:11px 12px}
+ .rk-head>div{width:100%;justify-content:space-between}
+ .rk-head b{font-size:14px}
+ .rk-head span,.rk-sort,.rk-toggle,.rk-link{font-size:11px}
+ .rk-link{padding:6px}
+ .rk-quote span{display:inline;margin-left:6px;font-size:10px}
+ .rk-table tbody tr{padding-inline:12px}
+ .rk-place{left:12px}
+ .rk-actions{right:12px}
+ .rk-current b{font-size:12.5px}
+}
+@media(max-width:390px){
+ .rk-model .mc-logo,.rk-board .tc-tabs button span{display:none}
+ .rk-head>div{flex-wrap:wrap}
+ .rk-head span{letter-spacing:-.35px}
+ .rk-filters .ph-select{font-size:11px}
+ .rk-board .fx-strip{padding-inline:9px}
+}

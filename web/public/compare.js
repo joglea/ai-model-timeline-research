@@ -78,6 +78,7 @@ const modelCompare=(()=>{
   const smallLogo=v=>'<span class="mc-logo">'+logo(v)+'</span>';
   let ids=[], draft, examples=false, pristine=true, differences=false, ordered=[],lookup,resize;
   let priceOrder='',trends=false,chooseTrends=false,chooseFees=false;
+  let beforeRankingPreview=null;
   function valid(items) {
     return [...new Set((Array.isArray(items)?items:[]).filter(id=>lookup.has(id)))];
   }
@@ -85,7 +86,9 @@ const modelCompare=(()=>{
     const [view,query]=location.hash.slice(1).split('?');
     const params=new URLSearchParams(query);
     if(view==='prices')modelHistory.route();
+    if(view==='ranking')modelRanking.route(params);
     if(view===urlName){
+      if(st.view==='ranking'&&params.has('ids'))beforeRankingPreview={ids,pristine,differences};
       trends=['price','drop','cost'].includes(params.get('chart'));
       if(trends)priceTrends.restore(params);
     }
@@ -119,6 +122,7 @@ const modelCompare=(()=>{
       (trends?'&'+priceTrends.params(ids):'');
   }
   function setSelection(list) {
+    beforeRankingPreview=null;
     ids=valid(list);pristine=false;examples=false;
     if(!ids.length)priceOrder='';
     if (ids.length<2) differences=false;
@@ -391,6 +395,11 @@ const modelCompare=(()=>{
   function renderComparison(){
     const on=st.view===urlName;
     if(!on && examples){ids=[];examples=false;pristine=true;differences=false;}
+    // Preview links leave the user's comparison tray intact unless they edit the selection.
+    if(!on&&beforeRankingPreview){
+      ({ids,pristine,differences}=beforeRankingPreview);
+      beforeRankingPreview=null;
+    }
     $('#work').classList.toggle('mc-active',on);
     $('#query').readOnly=on;
     $('#query').placeholder=on?'搜索并添加模型':'搜索模型或厂商';

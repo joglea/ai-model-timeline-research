@@ -204,7 +204,8 @@ const apiCost=(()=>{
     usage=Object.values(values).includes(null)?null:values;
     if(usage)try{localStorage.setItem(storage,JSON.stringify(usage));}catch{}
     modelPrices.invalidate();
-    if(st.view==='list')modelList.recalculate();
+    if(st.view==='ranking')modelRanking.recalculate();
+    else if(st.view==='list')modelList.recalculate();
     else modelCompare.recalculate();
   }
   function panel(count,period,dir,trend=false){
@@ -228,7 +229,7 @@ const apiCost=(()=>{
     box.querySelector('.fee-order>span').textContent=(trend?'费用周期':'按费用排序')+' · 每月按 '+monthDays+' 天';
     const status=box.querySelector('.fee-status');
     status.classList.toggle('fee-warn',!usage);
-    status.textContent=usage?count+' 个可估算':box.querySelector('[name=hitRate][aria-invalid=true]')?'命中率须为 0–100%':'请输入非负整数';
+    status.textContent=usage?count+(st.view==='ranking'?' 个可比':' 个可估算'):box.querySelector('[name=hitRate][aria-invalid=true]')?'命中率须为 0–100%':'请输入非负整数';
     for(const button of box.querySelectorAll('[data-fee-sort]')){
       const key=button.dataset.feeSort,active=key===period;
       button.disabled=!trend&&(!usage||count===0);
@@ -243,7 +244,8 @@ const apiCost=(()=>{
     if(b.hasAttribute('data-fee-help'))help();
     else if(b.dataset.cost)detail(findModel(b.dataset.cost));
     else if(b.dataset.feeSort){
-      if(st.view==='list')modelList.sortCost(b.dataset.feeSort);else modelCompare.sortCost(b.dataset.feeSort);
+      if(st.view==='ranking')modelRanking.recalculate(b.dataset.feeSort);
+      else if(st.view==='list')modelList.sortCost(b.dataset.feeSort);else modelCompare.sortCost(b.dataset.feeSort);
     }else return false;
     return true;
   }

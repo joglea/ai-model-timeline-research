@@ -95,10 +95,10 @@ def webpage(snapshot=False):
         content = (PUBLIC / filename).read_text(encoding="utf-8")
         if filename == "app.js":
             content = "\n".join((PUBLIC / module).read_text(encoding="utf-8")
-                                for module in ("prices.js", "cost.js", "compare.js", "list.js", "history.js", "trends.js")) + "\n" + content
+                                for module in ("prices.js", "cost.js", "compare.js", "list.js", "history.js", "trends.js", "ranking.js")) + "\n" + content
         elif filename == "style.css":
             content += "\n" + "\n".join((PUBLIC / module).read_text(encoding="utf-8")
-                                       for module in ("compare.css", "list.css", "prices.css", "cost.css", "history.css", "trends.css"))
+                                       for module in ("compare.css", "list.css", "prices.css", "cost.css", "history.css", "trends.css", "ranking.css"))
         markup = markup.replace("{{"+filename+"}}", content)
     payload = "null"
     if snapshot:

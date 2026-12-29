@@ -6,7 +6,7 @@ const icon = (name,cls='icon') => '<svg aria-hidden="true" class="'+cls+'"><use 
 const logo = v => icon(v.icon,'logo '+(['grok','openai','kimi-color','xiaomimimo'].includes(v.icon)?'mono':''));
 const badge = {语言:'lang',多模态:'multi',图像:'image',视频:'video',音频:'audio'};
 const ico = {全部:'layout-grid',语言:'messages-square',多模态:'boxes',图像:'image',视频:'video',音频:'audio-lines'};
-const tabs = {timeline:'发布时间线',list:'模型列表',prices:'价格历史',compare:'厂商对比',models:'模型对比',saved:'我的收藏'};
+const tabs = {timeline:'发布时间线',list:'模型列表',prices:'价格历史',ranking:'降价排行',compare:'厂商对比',models:'模型对比',saved:'我的收藏'};
 const eventNames = {primary:'全部记录',release:'模型发布',api:'API 上线',weights:'权重发布日',platform:'平台上线',research:'研究发布',card:'模型卡记录'};
 const weekdays = ['周日','周一','周二','周三','周四','周五','周六'];
 let db, byVendor, latest, years, saved, timer;
@@ -82,15 +82,16 @@ function filterRow(){
 function render(){
   const compare=st.view==='compare';
   $('#nav').innerHTML=Object.entries(tabs).map(([id,title])=>'<button data-nav="'+id+'" class="'+(id===st.view?'active':'')+'" '+(id===st.view?'aria-current="page"':'')+'>'+title+'</button>').join('');
-  $('h1').textContent=({timeline:'AI 模型发布年鉴',list:'模型列表',prices:'价格历史',compare:'厂商发布时间对比',models:'模型对比',saved:'我的收藏'})[st.view];
+  $('h1').textContent=({timeline:'AI 模型发布年鉴',list:'模型列表',prices:'价格历史',ranking:'模型降价排行榜',compare:'厂商发布时间对比',models:'模型对比',saved:'我的收藏'})[st.view];
   $('#work').classList.toggle('compare',compare);
   $('#companies').hidden=compare||st.view==='models';
   $('#clear').hidden=!st.query;
   $('kbd').hidden=!!st.query;
-  if($('#fee-panel'))$('#fee-panel').hidden=!['list','models'].includes(st.view);
+  if($('#fee-panel'))$('#fee-panel').hidden=!['list','models','ranking'].includes(st.view);
   const comparing=modelCompare.render();
   const listing=modelList.render();
-  if(modelHistory.render()||listing||comparing)return;
+  const ranking=modelRanking.render();
+  if(modelHistory.render()||listing||comparing||ranking)return;
   filterRow();
   const q=st.query.toLowerCase().replace(/[\s._-]/g,'');
   const filtered=db.models.filter(m=>m.search.includes(q) && (st.view!=='saved'||saved.has(m.id)) && (st.cat==='全部'||st.cat===m.category) && when(m));
@@ -336,7 +337,7 @@ document.addEventListener('click',e=>{
  if(d.fx)return modelPrices.choose(d.fx);
  if(modelHistory.click(b))return;
  if(apiCost.click(b))return;
- if(modelCompare.click(b)||modelList.click(b))return;
+ if(modelCompare.click(b)||modelList.click(b)||modelRanking.click(b))return;
  if(d.nav){e.preventDefault();navigate(d.nav);return}
  if(d.save)return bookmark(d.save);
  if(d.model)return detail(findModel(d.model));
@@ -358,6 +359,7 @@ document.addEventListener('change',e=>{
  modelHistory.change(e.target);
  modelCompare.change(e.target);
  modelList.change(e.target);
+ modelRanking.change(e.target);
  const f=e.target.dataset.field;
  if(!f)return;
  st[f]=f==='vendor'?+e.target.value:e.target.value;
