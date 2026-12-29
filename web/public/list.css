@@ -35,7 +35,7 @@
 .ml-order select{position:absolute;inset:0;opacity:0;cursor:pointer;width:100%;height:100%}
 .ml-order:hover,.ml-order:focus-within{color:var(--blue)}
 .ml-grid{overflow:auto;max-height:max(390px,calc(100dvh - var(--mast) - 84px));scrollbar-width:thin;scrollbar-color:var(--line) transparent}
-.ml-table{--check:40px;width:100%;min-width:1122px;table-layout:fixed;border-spacing:0;font-variant-numeric:tabular-nums;font-size:13px;text-align:left}
+.ml-table{--check:40px;width:100%;min-width:1354px;table-layout:fixed;border-spacing:0;font-variant-numeric:tabular-nums;font-size:13px;text-align:left}
 .ml-table col:nth-child(2){width:auto!important}
 .ml-table td,.ml-table th{padding:10px 8px;vertical-align:middle;border-bottom:1px solid var(--border);font-weight:450;overflow-wrap:anywhere;background:var(--panel)}
 .ml-table tr:last-child td,.ml-table tbody tr:last-child th{border-bottom:0}
@@ -107,7 +107,7 @@
  .ml-order{gap:3px}
  .ml-board{margin-top:9px;border-radius:11px}
  .ml-chips{margin:6px 0}
- .ml-table{--check:33px;min-width:1072px;font-size:12px}
+ .ml-table{--check:33px;min-width:1304px;font-size:12px}
  .ml-table col:first-child{width:var(--check)!important}
  .ml-table tr>:nth-child(2){padding-inline:4px 7px}
  .ml-table tr>:nth-child(3){padding-left:11px}
@@ -129,6 +129,6 @@
 @media(max-width:380px){
  .ml-filter{padding-inline:6px}
  .ml-active .ml-filter .icon{width:12px}
- .ml-table{min-width:1045px}
+ .ml-table{min-width:1277px}
  .ml-name .mc-logo{display:none}
 }

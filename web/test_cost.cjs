@@ -6,8 +6,8 @@ const assert=require('node:assert/strict');
 const read=file=>fs.readFileSync(path.join(__dirname,file),'utf8');
 const {models}=JSON.parse(read('ModelLog.html').match(/const snapshot=(\{.+\});\r?\n/)[1]);
 const source=['prices','cost','list'].map(name=>read('public/'+name+'.js')).join('\n');
-const {parseQuantity,modelPrices,apiCost,listRecord,listSort,compareCost}=vm.runInNewContext(
-  source+'\n({parseQuantity,modelPrices,apiCost,listRecord,listSort,compareCost})',
+const {parseQuantity,parseHitRate,modelPrices,apiCost,listRecord,listSort,compareCost}=vm.runInNewContext(
+  source+'\n({parseQuantity,parseHitRate,modelPrices,apiCost,listRecord,listSort,compareCost})',
   {$:()=>null,isOpen:()=>false,esc:String});
 const setup=(input,output,ccy='USD',fx=7)=>{
   modelPrices.configure(fx?{cny_per_usd:fx}:null,ccy);
@@ -97,5 +97,84 @@ test('catalog calculations remain finite, preserve source data and never treat m
     }
   }
   assert.equal(JSON.stringify(models),before);
+});
+
+test('settings accept fractional hit rates, default legacy links, and reject invalid calls',()=>{
+  for(const raw of ['-1','101','100.01','NaN','','1e1','1,2'])assert.equal(parseHitRate(raw),null);
+  assert.equal(parseHitRate('33.3%'),33.3);
+  assert.equal(parseHitRate('0'),0);
+  assert.equal(parseHitRate('100'),100);
+  setup(10,20);
+  assert.equal(apiCost.usage.hitRate,0);
+  assert.equal(apiCost.usage.calls,100);
+  apiCost.restore({input:90,output:0,calls:'2.1',hitRate:10});
+  assert.equal(apiCost.usage.input,10);
+});
+test('cache reads use the selected input tier, independent of write fees and storage',()=>{
+  const m=fixture(['输入长度','输入','输出','缓存命中','写入 5 分钟','缓存存储'],
+    [['≤ 100,000 tokens','$1','$6','$0.2','$9','$10'],['> 100,000 tokens','$2','$8','$0.5','$20','$50']]);
+  modelPrices.configure({cny_per_usd:7},'USD');
+  apiCost.restore({input:200000,output:1000,hitRate:75,calls:1000});
+  const c=cost(m);
+  assert.equal(c.cachedTokens,150000);
+  close(c.regularFee,0.1);close(c.cachedFee,0.075);close(c.input,0.175);
+  close(c.amount,0.183);close(c.daily,183);close(c.monthly,5490);
+  modelPrices.configure({cny_per_usd:7},'CNY');
+  close(cost(m).monthly,5490*7);
+  apiCost.restore({input:200000,output:0,hitRate:100,calls:0});
+  close(cost(m).amount,.7);assert.equal(cost(m).daily,0);assert.equal(cost(m).monthly,0);
+  assert.equal(cost(m).regularFee,0);
+});
+test('cache hits use only the same tariff and missing prices fall back to regular input',()=>{
+  const empty=fixture(['输入','输出','缓存存储','缓存写入'],[['$4','$8','$0.1','$0.8']]);
+  const free=fixture(['输入','输出','缓存命中'],[['$4','$8','免费']]);
+  const rows=fixture(['计费项','价格','单位'],[['输入','$4','百万 tokens'],['Cache writes','$5','百万 tokens'],['Cached input','$0.1','百万 tokens'],['输出','$8','百万 tokens']]);
+  const split=fixture(['计费项','时段','价格'],[['百万tokens输入（缓存命中）','低峰','0.2元'],['百万tokens输入（缓存未命中）','低峰','1元'],['百万tokens输出','低峰','4元'],['百万tokens输入（缓存命中）','高峰','0.4元']],'每百万 tokens');
+  modelPrices.configure({cny_per_usd:7},'USD');
+  apiCost.restore({input:1000,output:1000,hitRate:50,calls:100});
+  assert.ok(cost(empty).fallback);close(cost(empty).amount,.012);
+  assert.ok(!cost(free).fallback);close(cost(free).amount,.010);
+  close(cost(rows).amount,.01005);
+  close(cost(split).amount,.0046/7);
+  assert.equal(modelPrices.rates(rows).input.amount,4);
+  assert.equal(modelPrices.rates(rows).cached.amount,.1);
+});
+test('sorting all periods reorders after cache changes, keeps gaps last, and handles zero calls',()=>{
+  const a=fixture(['输入','输出','缓存命中'],[['$4','$1','$0.1']]);
+  const b=fixture(['输入','输出'],[['$2','$1']]);
+  const unknown=fixture(['输入','输出'],[['未公布','-']]);
+  for(const hitRate of [0,90]){
+    apiCost.restore({input:10000,output:1000,hitRate,calls:123});
+    for(const key of ['cost','daily','monthly'])for(const dir of [1,-1]){
+      const items=[unknown,a,b];
+      const result=items.map(listRecord).sort(listSort(key,dir)).map(r=>r.model);
+      const compared=[...items].sort((x,y)=>compareCost(cost(x),cost(y),dir,key));
+      assert.equal(result[0],(hitRate===0)===(dir===1)?b:a);
+      assert.equal(result.at(-1),unknown);
+      assert.deepEqual(result,compared);
+    }
+  }
+  apiCost.restore({input:10000,output:1000,hitRate:90,calls:0});
+  assert.equal(compareCost(cost(a),cost(b),1,'monthly'),0);
+  assert.ok(compareCost(cost(a),cost(b),1,'cost')<0);
+});
+test('catalog cache rates and monthly estimates stay consistent with one request',()=>{
+  setup(1000,1000,'CNY',6.8);
+  apiCost.restore({input:1000,output:1000,hitRate:62.5,calls:200});
+  let cached=0;
+  for(const m of models){
+    const c=cost(m);
+    if(c.reason)continue;
+    close(c.daily,c.amount*200);close(c.monthly,c.daily*30);
+    if(c.hasCache){
+      cached++;
+      assert.equal(c.cachedTokens,625);
+      assert.equal(c.regularTokens,375);
+    }else{
+      assert.ok(c.fallback);
+      close(c.input,c.standardInput);
+    }
+  }
+  assert.ok(cached>0);
 });
 

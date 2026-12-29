@@ -18,7 +18,7 @@ function pricePreview(tables) {
       const unit = !split && r[2] ? ' / '+r[2] : '';
       pairs.push([k, r[split?2:1]+unit]);
     }
-    if (split) notes.push(first[1]+' · 未命中缓存');
+    if (split) notes.push(first[1]+' · 普通输入为未命中缓存价');
     if (!split && h[1]!=='价格') notes.push(h[1]);
     extra ||= items.length>pairs.length || t.rows.length>items.length;
   } else {
@@ -83,9 +83,10 @@ const modelCompare=(()=>{
   function readRoute() {
     const [view,query]=location.hash.slice(1).split('?');
     const params=new URLSearchParams(query);
-    priceOrder=/^(cost|input|output|service):-?1$/.test(params.get('order'))?params.get('order'):'';
+    priceOrder=/^(cost|daily|monthly|input|output|service):-?1$/.test(params.get('order'))?params.get('order'):'';
     if (view===urlName && params.has('ids')) {
-      if(params.has('in')&&params.has('out'))apiCost.restore({input:params.get('in'),output:params.get('out')});
+      if(params.has('in')&&params.has('out'))apiCost.restore({input:params.get('in'),output:params.get('out'),
+        hitRate:params.get('hit'),calls:params.get('calls')});
       ids=valid(params.get('ids').split(','));
       pristine=false;examples=false;
       differences=params.get('diff')==='1' && ids.length>1;
@@ -107,7 +108,7 @@ const modelCompare=(()=>{
   }
   function hash(){
     const usage=apiCost.usage;
-    const tokens=ids.length&&usage?'&in='+usage.input+'&out='+usage.output:'';
+    const tokens=ids.length&&usage?'&in='+usage.input+'&out='+usage.output+'&hit='+usage.hitRate+'&calls='+usage.calls:'';
     return '#models?ids='+ids.map(encodeURIComponent).join(',')+(differences?'&diff=1':'')+(priceOrder?'&order='+priceOrder:'')+tokens;
   }
   function setSelection(list) {
@@ -236,9 +237,10 @@ const modelCompare=(()=>{
     const api=m=>m.events.find(e=>e.is_api);
     const weights=m=>m.events.find(e=>e.kind==='开放权重');
     const groups=[
-      ['',[
-        ['预估费用',m=>modelPrices.cost(m),m=>apiCost.cell(m,true)]
-      ]],
+      ['',Object.entries(costPeriods).map(([period,label])=>[label,m=>{
+        const fee=modelPrices.cost(m);
+        return fee.reason||[fee.code,fee[costField[period]]];
+      },m=>apiCost.cell(m,true,period)])],
       ['发布时间',[
         event('发布日期',m=>m.primary),
         ...[api,weights].filter(get=>!models.every(m=>get(m)===m.primary))
@@ -308,12 +310,12 @@ const modelCompare=(()=>{
     scroller.scrollLeft=width*(dir>0?Math.floor(pos+.01)+1:Math.ceil(pos-.01)-1);
   }
   function priceTools(){
-    const sortLabels={cost:'预估费用',...priceSides};
+    const sortLabels={...costPeriods,...priceSides};
     const options=Object.entries(sortLabels).flatMap(([side,label])=>[1,-1].map(dir=>{
       const key=side+':'+dir;
       return '<option value="'+key+'" '+(priceOrder===key?'selected':'')+'>'+label+(dir===1?'升序':'降序')+'</option>';
     }));
-    return modelPrices.strip('<span class="fx-note">'+(priceOrder.startsWith('cost:')?'按输入费与输出费合计排序':priceOrder?'同一计费单位内排序':'点击费用查看明细')+'</span>'+
+    return modelPrices.strip('<span class="fx-note">'+(priceSides[priceOrder.split(':')[0]]?'同一计费单位内排序':'点击费用查看明细')+'</span>'+
       '<label class="ml-order">'+icon(priceOrder.endsWith(':-1')?'arrow-down-narrow-wide':'arrow-up-narrow-wide')+
       '<span>'+(priceOrder?sortLabels[priceOrder.split(':')[0]]+(priceOrder.endsWith(':-1')?'降序':'升序'):'按选择顺序')+'</span>'+icon('chevron-down')+
       '<select id="mc-order" aria-label="对比模型排序"><option value="">按选择顺序</option>'+options.join('')+'</select></label>');
@@ -324,7 +326,7 @@ const modelCompare=(()=>{
     const n=ids.length, models=ids.map(id=>lookup.get(id));
     if(priceOrder){
       const [side,dir]=priceOrder.split(':');
-      models.sort((a,b)=>side==='cost'?compareCost(modelPrices.cost(a),modelPrices.cost(b),Number(dir)):
+      models.sort((a,b)=>costPeriods[side]?compareCost(modelPrices.cost(a),modelPrices.cost(b),Number(dir),side):
         compareRate(modelPrices.rates(a)[side],modelPrices.rates(b)[side],Number(dir)));
     }
     const prior=$('.mc-scroll');
@@ -341,7 +343,8 @@ const modelCompare=(()=>{
         '<button class="primary" data-mc="choose">'+svg('plus')+'选择模型</button><button class="category" data-mc="example">查看示例</button></section>';
       return;
     }
-    apiCost.panel(models.filter(m=>!modelPrices.cost(m).reason).length,priceOrder.startsWith('cost:')?Number(priceOrder.split(':')[1]):0);
+    const [metric,direction]=priceOrder.split(':');
+    apiCost.panel(models.filter(m=>!modelPrices.cost(m).reason).length,metric,Number(direction));
     const add=n===1?'<th scope="col"><button data-mc="choose" class="mc-add-col">'+svg('plus')+'再选一个模型</button></th>':'';
     $('#results').innerHTML='<div class="mc-board">'+priceTools()+'<div class="mc-scroll" tabindex="0" aria-label="模型横向对比，可滚动查看"><table class="mc-matrix" style="--n:'+Math.max(n,2)+'">'+
       '<thead><tr><th scope="col"><span class="mc-corner">'+svg('columns')+'对比项目</span>'+
@@ -352,8 +355,8 @@ const modelCompare=(()=>{
     const scroller=$('.mc-scroll');
     scroller.scrollLeft=sortChanged?0:left;scroller.scrollTop=top;
     const billing=$('#mc-billing');
-    if(priceOrder.startsWith('cost:')&&sortChanged)scroller.scrollTop=0;
-    else if(priceOrder&&!priceOrder.startsWith('cost:')&&billing&&(sortChanged||!prior)){
+    if(costPeriods[metric]&&sortChanged)scroller.scrollTop=0;
+    else if(priceSides[metric]&&billing&&(sortChanged||!prior)){
       scroller.scrollTop+=billing.getBoundingClientRect().top-scroller.querySelector('thead th').getBoundingClientRect().bottom;
     }
     watchColumns(scroller);
@@ -417,8 +420,8 @@ const modelCompare=(()=>{
     const scroller=$('.mc-scroll');
     if(scroller)scroller.scrollTop=0;
   }
-  function sortCost(){
-    priceOrder=priceOrder==='cost:1'?'cost:-1':'cost:1';
+  function sortCost(period){
+    priceOrder=period+(priceOrder===period+':1'?':-1':':1');
     page(true);
   }
   return {init,render,button,click,change,search,select,recalculate,sortCost,has:id=>ids.includes(id)};

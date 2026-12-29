@@ -2,11 +2,17 @@
 
 // Extract comparable first-tier amounts only. Ambiguous quotes stay available in full.
 function listRates(tables){
-  const first=tables?.[0], rates={input:null,output:null,service:null};
+  const first=tables?.[0], rates={input:null,output:null,service:null,cached:null};
   if(!first?.rows?.length)return rates;
   const {head,rows,caption=''}=first;
+  function cacheKind(label){
+    if(/未命中|未缓存|uncached|cache miss/i.test(label))return '';
+    if(/写入|存储|储存|创建|write|storage|creation/i.test(label))return 'skip';
+    if(/缓存命中|命中缓存|缓存读取|读取缓存|缓存输入|非音频命中|cached input|cache[_ -]?(read|hit)/i.test(label))return 'cached';
+    return /缓存|命中|cache/i.test(label)?'skip':'';
+  }
   function add(side,label,raw,unit='',scope=''){
-    if(!side||rates[side]||!raw)return;
+    if(!side||side==='skip'||rates[side]||raw==null||raw==='')return;
     const value=String(raw).trim();
     if(/免费体验|折|限时|原价|starting |through |until |新用户/i.test(value))return;
     const base=value==='免费'?'0':value
@@ -27,7 +33,7 @@ function listRates(tables){
       /张|\bimage\b/i.test(basis)?'image':/秒|\bsecond\b/i.test(basis)?'second':
       /分钟|\bmin(?:ute)?\b/i.test(basis)?'minute':/万字符/.test(basis)?'chars':
       /小时/.test(basis)?'hour':/元\s*\/次|^次$/.test(basis)?'call':/每个音色/.test(basis)?'voice':null;
-    if(!kind)return;
+    if(!kind||(side==='cached'&&kind!=='token'))return;
     if(!explicit && tail && !/^[（(]/.test(tail))return;
     if((base.match(/\$/g)||[]).length>1 && !/^\s*\(text\b/i.test(tail)&&!explicit)return;
     const amount=Number(m[2]);
@@ -39,10 +45,9 @@ function listRates(tables){
     const split=head[1]==='时段';
     for(const r of rows){
       if(split&&r[1]!==rows[0][1])continue;
-      if(/cached|cache|缓存命中|缓存输入|缓存写入|储存/i.test(r[0]))continue;
       const side=/输入|\binput\b/i.test(r[0])||(/^Embeddings$/i.test(caption)&&r[0]==='Cost')?'input':
         /输出|\boutput\b/i.test(r[0])?'output':'service';
-      add(side,r[0],r[split?2:1],split?'':r[2]||head[1],split?r[1]:'');
+      add(cacheKind(r[0])||side,r[0],r[split?2:1],split?'':r[2]||head[1],split?r[1]:'');
     }
   }else{
     const r=rows[0];
@@ -53,11 +58,10 @@ function listRates(tables){
         add('output','输出（不计费）','0 元/百万 tokens');
         continue;
       }
-      if(/缓存|命中/.test(k)&&!/未命中/.test(k))continue;
       if(/输入包含|分辨率|输出视频类型|输出视频模式|输入长度|单次请求|输入模态|输入语言|输出规格/.test(k))continue;
       const side=/输入和输出|输入不含/.test(k)?'service':/输入/.test(k)?'input':/输出/.test(k)?'output':
         /^(单价|语音对话)/.test(k)?'service':null;
-      add(side,k,r[i],'',r.filter((v,j)=>j!==i&&/区域|分辨率|范围|模式|条件|输入长度|单次请求|模型名称/.test(head[j])).join(' · '));
+      add(cacheKind(k)||side,k,r[i],'',r.filter((v,j)=>j!==i&&/区域|分辨率|范围|模式|条件|输入长度|单次请求|模型名称/.test(head[j])).join(' · '));
     }
   }
   return rates;
@@ -142,7 +146,7 @@ const modelPrices=(()=>{
   }
   function rows(m,showOriginal=false){
     const all=rates(m);
-    return Object.entries(priceSides).map(([side,label])=>{
+    return Object.entries({...priceSides,cached:'缓存读取价'}).map(([side,label])=>{
       const p=all[side];
       if(!p)return '';
       return '<div title="'+esc(info(p))+'"><span>'+label+'</span><b>'+amount(p)+

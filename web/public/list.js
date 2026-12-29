@@ -27,7 +27,7 @@ function listMatch(r,f,q,savedOnly){
   if(f.currency==='priced')return !!s.api_price?.length;
   if(f.currency==='unpriced')return !s.api_price?.length;
   if(f.currency){
-    const rates=f.side?[r.rates[f.side]]:Object.values(r.rates);
+    const rates=f.side?[r.rates[f.side]]:Object.keys(priceSides).map(k=>r.rates[k]);
     return rates.some(p=>p?.code===f.currency&&(!f.low||p.amount>=+f.low)&&(!f.high||p.amount<=+f.high));
   }
   return true;
@@ -45,7 +45,7 @@ function listSort(key,dir){
       return a.day.localeCompare(b.day)*dir||tie();
     }
     if(key==='name')return a.model.name.localeCompare(b.model.name,'zh-CN',{numeric:true})*dir||tie();
-    if(key==='cost')return compareCost(a.cost,b.cost,dir)||tie();
+    if(costPeriods[key])return compareCost(a.cost,b.cost,dir,key)||tie();
     if(price)return compareRate(a.rates[key],b.rates[key],dir)||tie();
     const left=a[key], right=b[key];
     if(left==null||right==null)return left==null&&right==null?tie():left==null?1:-1;
@@ -54,7 +54,7 @@ function listSort(key,dir){
 }
 
 const modelList=(()=>{
-  const columns={name:'模型名称',date:'发布时间',cost:'预估费用',context:'上下文',outputLimit:'最大输出',...priceSides};
+  const columns={name:'模型名称',date:'发布时间',...costPeriods,context:'上下文',outputLimit:'最大输出',...priceSides};
   const lengths={'':'不限','8000':'≥ 8K','32000':'≥ 32K','64000':'≥ 64K','128000':'≥ 128K','256000':'≥ 256K','512000':'≥ 512K','1000000':'≥ 1M',unknown:'暂无数据'};
   const access={'':'所有开放状态',open:'开放权重',closed:'未开放权重',unknown:'尚未核实'};
   const defaults={vendor:'',category:'',year:'',from:'',to:'',context:'',outputLimit:'',open:'',inType:'',outType:'',currency:'',side:'',low:'',high:'',saved:false};
@@ -198,7 +198,7 @@ const modelList=(()=>{
     }).join('');
     return '<tr><td><input type="checkbox" data-ml-pick="'+id+'" aria-label="对比 '+name+'"></td>'+
       '<th scope="row"><button class="ml-name" data-model="'+id+'" title="'+name+'"><span class="mc-logo">'+logo(m.vendor)+'</span><span><b>'+name+'</b><small>'+esc(m.vendor.name)+'</small></span></button></th>'+
-      '<td class="fee-cell">'+apiCost.cell(m)+'</td>'+
+      Object.keys(costPeriods).map(k=>'<td class="fee-cell">'+apiCost.cell(m,false,k)+'</td>').join('')+
       '<td><time datetime="'+r.day+'">'+toDate(r.day)+'</time><small>'+esc(m.primary.kind)+'</small></td>'+
       '<td><span class="badge '+badge[m.category]+'">'+esc(m.category)+'</span></td>'+
       '<td>'+tokenCell(m.context_len,r.context,'上下文')+'</td><td>'+tokenCell(m.max_output,r.outputLimit,'最大输出')+'</td>'+
@@ -256,12 +256,12 @@ const modelList=(()=>{
     page=Math.max(1,Math.min(page,pages));
     visible=size?matching.slice((page-1)*size,page*size):matching;
     toolbar();
-    apiCost.panel(matching.filter(r=>!r.cost.reason).length,sortKey==='cost'?dir:0);
+    apiCost.panel(matching.filter(r=>!r.cost.reason).length,sortKey,dir);
     const body=visible.length?'<div class="ml-board">'+summary()+
       '<div class="ml-grid" tabindex="0" role="region" aria-label="模型参数，可横向滚动查看"><table class="ml-table" aria-label="模型参数列表">'+
-      '<colgroup>'+[40,205,120,108,72,94,93,126,96,96,90].map(w=>'<col style="width:'+w+'px">').join('')+'</colgroup>'+
+      '<colgroup>'+[40,205,124,110,115,108,72,94,93,126,96,96,90].map(w=>'<col style="width:'+w+'px">').join('')+'</colgroup>'+
       '<thead><tr><th><input type="checkbox" id="ml-all" aria-label="选择本页所有模型" title="选择本页所有模型"></th>'+
-      heading('name')+heading('cost')+heading('date')+'<th scope="col">类型</th>'+heading('context')+heading('outputLimit')+
+      heading('name')+Object.keys(costPeriods).map(heading).join('')+heading('date')+'<th scope="col">类型</th>'+heading('context')+heading('outputLimit')+
       '<th scope="col">输入 / 输出</th>'+heading('input')+heading('output')+'<th scope="col">权重状态</th></tr></thead>'+
       '<tbody>'+visible.map(row).join('')+'</tbody></table></div>'+pagination(pages)+'</div>':
       '<div class="ml-board">'+summary()+'<div class="empty">'+icon('search')+'<h2>没有匹配的模型</h2><p>调整价格、日期或搜索条件后再试。</p><button class="primary" data-ml="reset">清除筛选</button></div></div>';
@@ -269,7 +269,7 @@ const modelList=(()=>{
       '<p class="ml-note">默认按主要发布节点排序，缺失项排在最后。长度以 tokens 计，K 按千、M 按百万折算。* 表示按任务归类。预估费用按输入、输出用量计算，优先匹配输入长度档位，其他条件取基础报价或首时段。单价按计费单位分别排序。点击金额可查看计费条件。</p>';
     const grid=$('.ml-grid');
     if(grid&&scroll!=null)grid.scrollLeft=scroll;
-    else if(grid&&priceSides[sortKey])reveal(sortKey);
+    else if(grid&&(priceSides[sortKey]||costPeriods[sortKey]))reveal(sortKey);
     syncSelection();updateMonth();
   }
   function render(){
@@ -328,11 +328,11 @@ const modelList=(()=>{
     }
   }
   function recalculate(){
-    render();reveal('cost');
+    render();reveal(costPeriods[sortKey]?sortKey:'cost');
   }
-  function sortCost(){
-    dir=sortKey==='cost'?-dir:1;
-    sortKey='cost';page=1;draw();reveal('cost');
+  function sortCost(period){
+    dir=sortKey===period?-dir:1;
+    sortKey=period;page=1;draw();reveal(period);
   }
   return {render,change,click,syncSelection,recalculate,sortCost,savedChanged:()=>{if(st.view==='list'&&filter.saved)draw();}};
 })();

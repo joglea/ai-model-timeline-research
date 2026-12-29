@@ -1,21 +1,24 @@
-/* The same inputs stay mounted while prices and sort order are refreshed. */
-#fee-panel{display:flex;align-items:center;gap:22px;padding:13px 16px;margin-top:16px;border-radius:14px;background:var(--panel);border:1px solid var(--border);box-shadow:var(--shadow);font-size:13px}
+/* Preserve keyboard focus as the tables recalculate on input. */
+#fee-panel{display:grid;align-items:center;grid-template-columns:1.1fr repeat(4,minmax(0,1fr)) 1.36fr;gap:clamp(12px,1.55vw,24px);padding:14px 17px;margin-top:16px;border-radius:14px;background:var(--panel);border:1px solid var(--border);box-shadow:var(--shadow);font-size:13px}
 #fee-panel[hidden]{display:none}
-.fee-title,.fee-field,.fee-field>span,.fee-sort{display:flex;align-items:center;gap:8px}
+.fee-title,.fee-field>span,.fee-sort,.fee-buttons{display:flex;align-items:center;gap:7px}
 .fee-title{color:var(--ink);font-size:14px;font-weight:620;white-space:nowrap}
 .fee-title>.icon{color:var(--blue);width:18px;height:18px}
-.fee-title button{color:var(--quiet);padding-block:6px}
+.fee-title button{color:var(--quiet);padding:5px 0}
 .fee-title button:hover{color:var(--blue)}
-.fee-title button .icon,.fee-sort .icon{width:15px;height:15px}
-.fee-field{color:var(--sub);white-space:nowrap;min-width:0}
+.fee-title button .icon{width:15px;height:15px}
+.fee-field,.fee-order{display:grid;gap:6px;color:var(--sub);font-size:12px;min-width:0}
 .fee-field>span{height:35px;min-width:0;border:1px solid var(--line);background:var(--bg);border-radius:8px;padding:0 10px;color:var(--quiet)}
 .fee-field i{font-size:11.5px;font-style:normal}
-.fee-field input{border:none;background:none;outline:none;color:var(--ink);font-size:14px;font-weight:550;font-variant-numeric:tabular-nums;width:90px;min-width:0;padding:0}
+.fee-field input{border:none;background:none;outline:none;color:var(--ink);font-size:14px;font-weight:550;font-variant-numeric:tabular-nums;width:100%;min-width:0;padding:0}
 .fee-field>span:focus-within{border-color:var(--blue);box-shadow:0 0 0 3px var(--pale)}
 .fee-field>span:has([aria-invalid=true]){border-color:#df544b}
-.fee-status{font-size:12px;color:var(--sub);margin-left:auto;white-space:nowrap}
-.fee-sort{font-size:13px;border-radius:8px;padding:0 12px;background:var(--pale);color:var(--blue);font-weight:560;white-space:nowrap;height:35px}
-.fee-sort:enabled:hover,.fee-sort.fee-active{background:var(--blue);color:white}
+.fee-status{font-size:12px;color:var(--sub);margin-top:4px}
+.fee-buttons{height:35px;gap:2px;border-radius:8px;padding:3px;background:var(--soft);border:1px solid var(--border)}
+.fee-sort{font-size:12px;border-radius:6px;padding:0 5px;flex:1;justify-content:center;color:var(--sub);font-weight:550;white-space:nowrap;height:100%;gap:4px}
+.fee-sort .icon{width:13px;height:13px}
+.fee-sort:enabled:hover{background:var(--panel);color:var(--blue)}
+.fee-sort.fee-active,.fee-sort.fee-active:hover{background:var(--blue);color:white}
 .fee-sort:disabled{opacity:.6;cursor:default}
 .fee-total{display:inline-block;color:var(--blue);font-size:13px;font-weight:640;font-variant-numeric:tabular-nums;line-height:1.45;border-bottom:1px dotted var(--line);max-width:100%;overflow-wrap:anywhere}
 .fee-total:hover{border-color:currentColor}
@@ -31,34 +34,46 @@
 .fee-lines>div:last-child{background:var(--pale);color:var(--blue);font-size:16px}
 .fee-lines small{display:block;font-weight:400;font-size:12px;color:var(--sub);margin-top:3px;overflow-wrap:anywhere}
 .fee-model{overflow-wrap:anywhere}
-@media(max-width:1000px){
- #fee-panel{gap:12px;padding:11px 12px}
- .fee-field input{width:75px}
- .fee-title,.fee-field,.fee-field>span,.fee-sort{gap:5px}
+.fee-compare td,.fee-compare th{vertical-align:middle}
+.mc-matrix .fee-compare tr:not(:first-child)>*{padding-block:9px}
+.fee-compare tr:nth-child(2) .fee-total,.fee-compare tr:nth-child(3) .fee-total{font-size:15px}
+.fee-cell{font-variant-numeric:tabular-nums}
+.fee-cell:nth-child(5),.ml-table thead th:nth-child(5){border-right:1px solid var(--border)}
+.fee-lines>div{padding-block:10px}
+@media(min-width:1300px){
+ .ml-view .wrap{width:min(1420px,94%)}
 }
-@media(max-width:850px){
- #fee-panel{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px 15px}
- .fee-title{grid-column:1;grid-row:1}
- .fee-sort{grid-row:1;grid-column:2;justify-self:end;height:31px;font-size:12px}
- .fee-field>span,.fee-field input{flex:1}
- .fee-status{grid-column:1 / -1;margin:0}
+@media(max-width:1110px){
+ #fee-panel{grid-template-columns:146px repeat(4,minmax(0,1fr)) 172px;gap:12px;padding:12px}
+ .fee-title,.fee-field>span,.fee-sort{gap:5px}
+ .fee-field>span{padding-inline:7px}
+ .fee-sort{padding-inline:2px}
 }
-@media(max-width:600px){
- #fee-panel{margin-top:9px;padding:9px 10px;gap:8px;border-radius:11px}
+@media(max-width:995px){
+ #fee-panel{grid-template-columns:repeat(4,minmax(0,1fr));gap:10px 14px}
+ .fee-intro,.fee-order{display:flex;align-items:center;gap:12px;grid-row:1;grid-column:span 2}
  .fee-title{font-size:13px}
- .fee-field{font-size:12px}
- .fee-field>span{padding:0 7px;height:34px}
- .fee-field input{width:50px;font-size:13px}
+ .fee-status{margin-top:0}
+ .fee-order{justify-content:flex-end}
+ .fee-buttons{min-width:165px;height:31px}
+}
+@media(max-width:760px){
+ #fee-panel{grid-template-columns:repeat(2,minmax(0,1fr));margin-top:9px;padding:10px 12px;gap:10px 14px;border-radius:11px}
+ .fee-intro,.fee-order{justify-content:space-between}
+ .fee-order{grid-row:4}
+ .fee-order>span{font-size:11px}
+ .fee-field{gap:4px}
+ .fee-field>span{height:34px}
+ .fee-field input{font-size:13px}
  .fee-field i,.fee-status{font-size:11px}
- .fee-sort{padding-inline:8px}
  .fee-split{display:grid;font-size:11px}
- .fee-compare .fee-total{font-size:14px}
+ .fee-compare .fee-total,.fee-compare tr:nth-child(n+2) .fee-total{font-size:13px}
  .fee-tag{font-size:10.5px}
- .fee-lines>div{padding:12px}
+ .fee-lines>div{padding:10px}
 }
 @media(max-width:365px){
- .fee-field{flex-direction:column;align-items:stretch}
- .fee-field>span{flex:auto}
- .fee-field input{width:45px}
+ #fee-panel{gap:8px;padding-inline:9px}
+ .fee-order{gap:5px}
+ .fee-order>span{max-width:88px}
  .fee-title>.icon{display:none}
 }

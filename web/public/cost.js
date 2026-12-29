@@ -7,6 +7,15 @@ function parseQuantity(raw){
   const n=Number(s.replaceAll(',',''));
   return Number.isSafeInteger(n)?n:null;
 }
+const monthDays=30;
+const costPeriods={cost:'单次费用',daily:'每日费用',monthly:'每月费用'};
+const costField={cost:'amount',daily:'daily',monthly:'monthly'};
+function parseHitRate(raw){
+  const text=String(raw).trim().replace(/[%％]$/,'').trim();
+  if(!/^(?:\d+(?:\.\d+)?|\.\d+)$/.test(text))return null;
+  const n=Number(text);
+  return Number.isFinite(n)&&n>=0&&n<=100?n:null;
+}
 function tokenBracket(value,n){
   const text=value.replace(/(\d),(?=\d{3}\b)/g,'$1').replaceAll(' ','').replaceAll('<=','≤').replaceAll('>=','≥');
   const match=text.match(/^(\d+(?:\.\d+)?[KM]?)([<≤])tokens?([<≤])(\d+(?:\.\d+)?[KM]?)$/i);
@@ -83,26 +92,44 @@ function calculateRequest(m,rates,usage,tariff){
     parts[key]=count*rate.amount/1000000;
   }
   code=code||(token(input)?input:output).code;
-  const total=parts.input+parts.output;
-  if(!Number.isFinite(total))return {reason:'超出计算范围'};
+  // The hit percentage is the share of the entire prompt billed as a cache read.
+  // Keep the original input length for selecting the tariff and validating limits.
+  const hitRate=usage.hitRate??0,calls=usage.calls??100;
+  const hasCache=!!input&&token(rates.cached)&&rates.cached.code===input.code;
+  const discountRequested=hitRate>0&&usage.input>0;
+  const cachedTokens=hasCache?usage.input*(hitRate/100):0;
+  const regularTokens=usage.input-cachedTokens;
+  const cachedFee=cachedTokens?cachedTokens*rates.cached.amount/1e6:0;
+  const regularFee=regularTokens?regularTokens*input.amount/1e6:0;
+  const standardInput=parts.input;
+  parts.input=regularFee+cachedFee;
+  const total=parts.input+parts.output,daily=total*calls,monthly=daily*monthDays;
+  if(!Number.isFinite(monthly))return {reason:'超出计算范围'};
   const maxIn=listTokens(m.spec.max_input),maxOut=listTokens(m.max_output),context=listTokens(m.context_len);
   const warning=maxIn&&usage.input>maxIn?'超过输入上限':maxOut&&usage.output>maxOut?'超过输出上限':
     context&&usage.input+usage.output>context?'超过上下文':'';
-  return {amount:total,code,...parts,band:tariff.band||'',warning};
+  return {amount:total,daily,monthly,code,...parts,band:tariff.band||'',warning,
+    cachedTokens,regularTokens,cachedFee,regularFee,standardInput,hasCache,
+    fallback:discountRequested&&!hasCache};
 }
-function compareCost(a,b,dir){
-  return compareRate(a?.reason?null:a,b?.reason?null:b,dir);
+function compareCost(a,b,dir,period='cost'){
+  if(!a||!b||a.reason||b.reason||a.code!==b.code)
+    return compareRate(a?.reason?null:a,b?.reason?null:b,dir);
+  const field=costField[period];
+  return (a[field]-b[field])*dir;
 }
 
 const apiCost=(()=>{
-  const storage='modellog.tokens.v1',defaults={input:1000,output:1000};
-  const number=new Intl.NumberFormat('en-US');
-  const decimal=new Intl.NumberFormat('en-US',{maximumSignificantDigits:6,useGrouping:false});
+  const storage='modellog.tokens.v1',defaults={input:1000,output:1000,hitRate:0,calls:100};
+  const number=new Intl.NumberFormat('en-US',{maximumFractionDigits:6});
+  const decimal=new Intl.NumberFormat('en-US',{maximumSignificantDigits:6});
+  const volume=new Intl.NumberFormat('en-US',{minimumFractionDigits:2,maximumFractionDigits:2});
   let usage=defaults;
   function restore(value){
     const input=parseQuantity(value?.input),output=parseQuantity(value?.output);
-    if(input===null||output===null)return;
-    usage={input,output};
+    const hitRate=parseHitRate(value?.hitRate??defaults.hitRate),calls=parseQuantity(value?.calls??defaults.calls);
+    if([input,output,hitRate,calls].includes(null))return;
+    usage={input,output,hitRate,calls};
     modelPrices.invalidate();
     const panel=$('#fee-panel');
     if(panel)for(const field of panel.querySelectorAll('input')){
@@ -114,79 +141,100 @@ const apiCost=(()=>{
     try{restore(JSON.parse(localStorage.getItem(storage)));}catch{}
   }
   function money(cost,part='amount'){
-    return (cost.code.startsWith('USD-')?'$':'¥')+decimal.format(cost[part]);
+    const n=cost[part];
+    const format=Math.abs(n)>=1&&['daily','monthly'].includes(part)?volume:decimal;
+    return (cost.code.startsWith('USD-')?'$':'¥')+format.format(n);
   }
-  function cell(m,full=false){
+  function cell(m,full=false,period='cost'){
     const cost=modelPrices.cost(m);
-    if(cost.reason)return '<span class="fee-missing">'+esc(cost.reason)+'</span>';
+    if(cost.reason)return '<span class="fee-missing" title="'+esc(cost.reason)+'">'+(period==='cost'?esc(cost.reason):'—')+'</span>';
+    const single=period==='cost',field=costField[period];
     const parts='输入 '+money(cost,'input')+' · 输出 '+money(cost,'output');
-    const note=cost.warning||cost.band||(m.spec?.evidence?.api_price?.rank<=55?'参考报价':'');
-    const title=[parts,cost.band,cost.warning,'点击查看费用明细'].filter(Boolean).join(' · ');
-    return '<button class="fee-total" data-cost="'+esc(m.id)+'" aria-label="'+esc(m.name+' 预估费用 '+money(cost)+' 查看明细')+'" title="'+esc(title)+'">'+
-      money(cost)+'</button>'+(full?'<div class="fee-split"><span>输入 '+money(cost,'input')+'</span><span>输出 '+money(cost,'output')+'</span></div>':'')+
-      (note?'<small class="fee-tag '+(cost.warning?'fee-warn':'')+'" title="'+esc(note)+'">'+esc(note)+'</small>':'');
+    const cacheNote=cost.fallback?'无缓存价，按原价':cost.cachedTokens?'缓存命中 '+usage.hitRate+'%':'';
+    const note=cost.warning||cacheNote||cost.band||(m.spec?.evidence?.api_price?.rank<=55?'参考报价':'');
+    const title=[parts,cacheNote,cost.band,cost.warning,'每天 '+number.format(usage.calls)+' 次 · 每月 '+monthDays+' 天','点击查看费用明细'].filter(Boolean).join(' · ');
+    return '<button class="fee-total" data-cost="'+esc(m.id)+'" aria-label="'+esc(m.name+' '+costPeriods[period]+' '+money(cost,field)+' 查看明细')+'" title="'+esc(title)+'">'+
+      money(cost,field)+'</button>'+(full&&single?'<div class="fee-split"><span>输入 '+money(cost,'input')+'</span><span>输出 '+money(cost,'output')+'</span></div>':'')+
+      (single&&note?'<small class="fee-tag '+(cost.warning||cost.fallback?'fee-warn':'')+'" title="'+esc(note)+'">'+esc(note)+'</small>':'');
   }
   function detail(m){
     const cost=modelPrices.cost(m),rates=modelPrices.rates(m);
     if(cost.reason)return;
-    const lines=[['input','输入'],['output','输出']].map(([key,name])=>{
-      const rate=rates[key];
-      const formula=usage[key]?number.format(usage[key])+' × '+modelPrices.amount(rate)+' ÷ 1,000,000':'0 tokens';
-      return '<div><span>'+name+'费<small>'+esc(formula)+'</small></span><b>'+money(cost,key)+'</b></div>';
-    }).join('');
+    const line=(label,formula,key)=>'<div><span>'+label+'<small>'+esc(formula)+'</small></span><b>'+money(cost,key)+'</b></div>';
+    const formula=(tokens,rate)=>tokens?number.format(tokens)+' × '+modelPrices.amount(rate)+' ÷ 1,000,000':'0 tokens';
+    const cached=cost.cachedTokens>0;
+    const lines=line(cached?'未命中输入费':'输入费',formula(cost.regularTokens,rates.input),'regularFee')+
+      (cached?line('缓存读取费',formula(cost.cachedTokens,rates.cached),'cachedFee'):'')+
+      line('输出费',formula(usage.output,rates.output),'output')+
+      line('单次费用','输入费与输出费合计','amount')+
+      line('每日费用','单次费用 × '+number.format(usage.calls)+' 次','daily')+
+      line('每月费用','每日费用 × '+monthDays+' 天','monthly');
     const terms=[cost.band, m.spec.evidence?.api_price?.rank<=55?'参考报价':'',cost.warning?cost.warning+'，仅作费用参考':''].filter(Boolean);
+    const cacheDesc=cost.fallback?'未收录适用的缓存读取单价，全部输入按普通单价估算。':
+      cached?'缓存命中率 '+usage.hitRate+'%，按命中的输入 tokens 计收缓存读取费。':'未使用缓存折扣。';
     show('<div class="drawer-head"><h2 id="dialogtitle">费用明细</h2>'+closeBtn+'</div>'+
-      '<h3 class="fee-model">'+esc(m.name)+'</h3><div class="fee-lines">'+lines+'<div><strong>预估合计</strong><b>'+money(cost)+'</b></div></div>'+
+      '<h3 class="fee-model">'+esc(m.name)+'</h3><p class="spec-tip">'+cacheDesc+'</p><div class="fee-lines">'+lines+'</div>'+
       (terms.length?'<p class="spec-tip">'+esc(terms.join(' · '))+'</p>':'')+
-      '<p class="spec-tip">按每百万 tokens 单价计算，输入按未命中缓存计费。单价和费用分别显示舍入值，合计使用未舍入金额。</p>'+
+      '<p class="spec-tip">按每百万 tokens 单价估算，不含缓存写入与存储费。各项使用未舍入金额计算。</p>'+
       '<button class="mc-price-btn" data-quote="'+esc(m.id)+'">查看厂商原价与条件 '+icon('chevron-right')+'</button>');
   }
   function help(){
     show('<div class="drawer-head"><h2 id="dialogtitle">API 费用怎么算</h2>'+closeBtn+'</div><div class="about">'+
-      '<p>预估费用 =（输入 tokens × 输入单价 + 输出 tokens × 输出单价）÷ 1,000,000。单价按每百万 tokens 计。两项可单独填 0。</p>'+
-      '<p>按一次请求的输入长度匹配明确的价格档位，K 按千、M 按百万。多种模式优先使用首张价表中的常规报价，分时取首时段。默认不命中缓存，不另外计入工具、搜索、图片或时长等费用。实际计费的思考 tokens 请一并计入输出。</p>'+
-      '<p>超过已收录的单次上限时，金额仅供参考，不模拟拆分请求。超出已知阶梯范围、未收录单价或无法按输入和输出 tokens 计费时不估算，排序时排在最后。</p>'+
-      '<p>两页共用用量和币种。点击费用可核对明细。模型原价及适用条件以厂商公布的价表为准。</p></div>');
+      '<p>单次费用 =（未命中输入量 × 普通输入价 + 命中输入量 × 缓存读取价 + 输出量 × 输出价）÷ 1,000,000。</p>'+
+      '<p>缓存命中率表示每次请求的输入 tokens 中按缓存读取价计费的比例。未收录适用的缓存读取价时，全部输入按普通输入价估算。费用不含额外的缓存写入、存储、工具、搜索等费用。</p>'+
+      '<p>每日费用 = 单次费用 × 每天调用次数。每月费用按 30 天相同用量估算。按未舍入金额计算，再分别显示结果。</p>'+
+      '<p>按命中前的完整输入长度匹配价格档位，K 按千、M 按百万。多种模式优先使用首张价表的基础报价，分时取首时段。思考 tokens 请计入输出。</p>'+
+      '<p>超出已知单次上限会标注提示，不模拟拆分。缺少必要单价或超出报价区间时不估算，排序时排在最后。</p></div>');
   }
   function change(panel){
     const fields=Array.from(panel.querySelectorAll('input'));
-    const values=fields.map(el=>parseQuantity(el.value));
-    fields.forEach((el,i)=>el.setAttribute('aria-invalid',String(values[i]===null)));
-    usage=values.includes(null)?null:{input:values[0],output:values[1]};
+    const values={};
+    for(const el of fields){
+      const n=el.name==='hitRate'?parseHitRate(el.value):parseQuantity(el.value);
+      values[el.name]=n;
+      el.setAttribute('aria-invalid',String(n===null));
+    }
+    usage=Object.values(values).includes(null)?null:values;
     if(usage)try{localStorage.setItem(storage,JSON.stringify(usage));}catch{}
     modelPrices.invalidate();
     if(st.view==='list')modelList.recalculate();
     else modelCompare.recalculate();
   }
-  function panel(count,order){
+  function panel(count,period,dir){
     let box=$('#fee-panel');
     if(!box){
       box=document.createElement('section');
       box.id='fee-panel';
       box.setAttribute('aria-label','API 费用计算器');
-      const field=(key,label)=>'<label class="fee-field">'+label+'<span><input type="text" name="'+key+'" inputmode="numeric" aria-label="'+label+' tokens" autocomplete="off" maxlength="22" value="'+usage[key]+'"><i>tokens</i></span></label>';
-      box.innerHTML='<div class="fee-title"><svg aria-hidden="true" viewBox="0 0 24 24" class="icon"><rect x="4" y="2" width="16" height="20" rx="3"/><path d="M8 7h8M8 12h.1m3.9 0h.1m3.9 0h.1M8 16h.1m3.9 0h.1m3.9 0h.1"/></svg>API 费用计算'+
+      const field=(key,label,suffix,aria=label)=>'<label class="fee-field">'+label+'<span><input type="text" name="'+key+'" inputmode="'+(key==='hitRate'?'decimal':'numeric')+'" aria-label="'+aria+'" autocomplete="off" maxlength="22" value="'+usage[key]+'"><i>'+suffix+'</i></span></label>';
+      box.innerHTML='<div class="fee-intro"><div class="fee-title"><svg aria-hidden="true" viewBox="0 0 24 24" class="icon"><rect x="4" y="2" width="16" height="20" rx="3"/><path d="M8 7h8M8 12h.1m3.9 0h.1m3.9 0h.1M8 16h.1m3.9 0h.1m3.9 0h.1"/></svg>API 费用计算'+
         '<button data-fee-help aria-label="计费说明" title="计费说明">'+icon('circle-help')+'</button></div>'+
-        field('input','输入')+field('output','输出')+'<div class="fee-status" role="status"></div>'+
-        '<button class="fee-sort" data-fee-sort></button>';
+        '<div class="fee-status" role="status"></div></div>'+
+        field('input','单次输入','tokens','输入 tokens')+field('output','单次输出','tokens','输出 tokens')+
+        field('hitRate','缓存命中率','%')+field('calls','每天调用次数','次')+
+        '<div class="fee-order"><span>按费用排序 · 每月按 '+monthDays+' 天</span><div class="fee-buttons">'+
+        Object.entries(costPeriods).map(([key,label])=>'<button class="fee-sort" data-fee-sort="'+key+'" aria-label="'+label+'排序">'+label.slice(0,2)+'</button>').join('')+'</div></div>';
       $('#results').before(box);
       box.addEventListener('input',()=>change(box));
     }
     box.hidden=false;
     const status=box.querySelector('.fee-status');
     status.classList.toggle('fee-warn',!usage);
-    status.textContent=usage?count+' 个可估算':'请输入非负整数';
-    const button=box.querySelector('.fee-sort');
-    button.disabled=!usage||count===0;
-    button.classList.toggle('fee-active',!!order);
-    button.innerHTML=icon(order===-1?'arrow-down-narrow-wide':'arrow-up-narrow-wide')+(order?order===1?'费用升序':'费用降序':'按费用排序');
-    button.title=order===1?'切换到费用降序':'按费用从低到高排列';
+    status.textContent=usage?count+' 个可估算':box.querySelector('[name=hitRate][aria-invalid=true]')?'命中率须为 0–100%':'请输入非负整数';
+    for(const button of box.querySelectorAll('[data-fee-sort]')){
+      const key=button.dataset.feeSort,active=key===period;
+      button.disabled=!usage||count===0;
+      button.classList.toggle('fee-active',active);
+      button.setAttribute('aria-pressed',String(active));
+      button.innerHTML=costPeriods[key].slice(0,2)+icon(active&&dir===-1?'arrow-down-narrow-wide':'arrow-up-narrow-wide');
+      button.title='按'+costPeriods[key]+(active&&dir===1?'降序':'升序')+'排列';
+    }
   }
   function click(b){
     if(b.hasAttribute('data-fee-help'))help();
     else if(b.dataset.cost)detail(findModel(b.dataset.cost));
-    else if(b.hasAttribute('data-fee-sort')){
-      if(st.view==='list')modelList.sortCost();else modelCompare.sortCost();
+    else if(b.dataset.feeSort){
+      if(st.view==='list')modelList.sortCost(b.dataset.feeSort);else modelCompare.sortCost(b.dataset.feeSort);
     }else return false;
     return true;
   }
