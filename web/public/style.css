@@ -123,7 +123,14 @@ h1{font-size:36px;font-weight:730;line-height:1.35;letter-spacing:-.85px}
 footer{border-top:1px solid var(--border);padding:24px 0 36px;margin-top:44px;display:flex;justify-content:space-between}
 footer .icon{width:15px}
 #top{position:fixed;bottom:24px;right:18px;background:var(--panel);box-shadow:0 1px 8px #23406010;border:1px solid var(--border)}
-.monthnav>strong{font-size:14px;text-align:right;padding:0 8px 8px 0;color:var(--sub)}
+.monthnav{grid-column:2;grid-row:1;top:calc(var(--mast) + 12px);max-height:calc(100dvh - var(--mast) - 24px);margin-top:26px;gap:10px}
+.yearnav,.monthlinks{display:flex;flex-direction:column}
+.yearnav{gap:1px;position:relative}
+.yearnav button{height:clamp(23px,3.7vh,32px);font-size:14px;color:var(--sub);font-weight:560;justify-content:center;padding:0;border-radius:7px}
+.yearnav button:before{display:none}
+.yearnav button.active,.yearnav button:hover{background:var(--pale);color:var(--blue)}
+.monthlinks:not(:empty){padding-top:8px;border-top:1px solid var(--line);overflow-y:auto;scrollbar-width:thin}
+.monthlinks button{height:clamp(21px,calc((100dvh - 410px)/12),32px);flex-shrink:0}
 .comparebox{margin-top:24px;padding:23px}
 .chart-title{display:flex;align-items:center;gap:14px}
 .chart-title h2{font-size:19px;letter-spacing:-.3px}
@@ -186,7 +193,7 @@ dialog h3{font-size:16px;margin:24px 0 14px}
  .tools,.categories{gap:7px}
  .select{padding:0 8px}
  .header-inner{gap:40px}
- .monthnav button{padding-right:2px}
+ .monthlinks button{padding-right:2px}
 }
 @media(max-width:1090px){
  .wrap{width:94%}
@@ -195,7 +202,11 @@ dialog h3{font-size:16px;margin:24px 0 14px}
  .category{padding-inline:10px}
  .category .icon{display:none}
  .feed{display:block}
- .monthnav{display:none}
+ .monthnav{margin:12px 0 0;top:var(--mast);z-index:4;display:block;background:var(--bg);padding-block:7px;border-bottom:1px solid var(--border)}
+ .yearnav{flex-direction:row;overflow-x:auto;gap:4px;scrollbar-width:thin}
+ .yearnav button{height:32px;padding:0 10px;flex-shrink:0;font-size:13px}
+ .monthlinks{display:none}
+ .month{scroll-margin-top:47px}
  .header-inner{gap:32px}
  nav{gap:23px}
  .search{width:207px}

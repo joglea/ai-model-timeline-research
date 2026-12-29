@@ -28,8 +28,14 @@ function notify(t){
   clearTimeout(timer);timer=setTimeout(()=>$('#toast').classList.remove('shown'),2100);
 }
 function toTop(){window.scrollTo({top:0,behavior:'instant'})}
+function defaultYear(){
+  return st.view==='compare'?latest:st.view==='timeline'?'recent':'all';
+}
+function inYear(date,year){
+  return year==='all'||(year==='recent'?date.slice(0,4)>='2023':date.startsWith(year));
+}
 function clearFilters(){
-  Object.assign(st,{cat:'全部',query:'',vendor:0,kind:'primary',year:st.view==='compare'?latest:'all',desc:true});
+  Object.assign(st,{cat:'全部',query:'',vendor:0,kind:'primary',year:defaultYear(),desc:true});
   $('#query').value='';
 }
 function navigate(view){
@@ -53,7 +59,7 @@ function init(data){
   modelPrices.init(db.exchange);
   apiCost.init();
   st.view=modelCompare.init();
-  st.year=st.view==='compare'?latest:'all';
+  st.year=defaultYear();
   $('#stats').innerHTML='<span>收录 <b>'+db.vendors.length+'</b> 家厂商</span> · <span><b>'+db.models.length+'</b> 个模型版本</span><i></i><span class="updated">更新于 '+toDate(db.checked)+'</span>';
   $('#loading').hidden=true;$('#work').hidden=false;
   render();
@@ -61,11 +67,13 @@ function init(data){
 function select(field,options,svg,cls=''){
  return '<label class="select '+cls+'">'+(svg?icon(svg):'')+'<span>'+esc(options[st[field]])+'</span>'+icon('chevron-down')+
  '<select data-field="'+field+'" aria-label="'+({year:'筛选年份',vendor:'筛选厂商',kind:'选择日期口径'})[field]+'">'+
- Object.entries(options).sort((a,b)=>field==='year'?(a[0]==='all'?-1:b[0]==='all'?1:b[0]-a[0]):0).map(([key,label])=>'<option value="'+key+'" '+(String(st[field])===key?'selected':'')+'>'+esc(label)+'</option>').join('')+'</select></label>';
+ Object.entries(options).sort((a,b)=>field==='year'?yearOrder(b[0])-yearOrder(a[0]):0).map(([key,label])=>'<option value="'+key+'" '+(String(st[field])===key?'selected':'')+'>'+esc(label)+'</option>').join('')+'</select></label>';
 }
+function yearOrder(value){return value==='recent'?10001:value==='all'?10000:Number(value)}
 function filterRow(){
   let y=Object.fromEntries(years.map(yr=>[yr,yr+' 年']));
   if(st.view!=='compare') y.all='全部年份';
+  if(st.view==='timeline') y.recent='2023 至今';
   const vendors=Object.fromEntries(db.vendors.map(v=>[v.id,v.name]));
   $('#toolbar').innerHTML='<div class="categories">'+Object.keys(ico).map(c=>'<button class="category '+(st.cat===c?'active':'')+'" aria-pressed="'+(st.cat===c)+'" data-cat="'+c+'">'+icon(ico[c])+c+'</button>').join('')+'</div>'+
     '<div class="tools">'+(st.view!=='compare'?select('vendor',{0:'全部厂商',...vendors},'building-2','mobile-filter'):'')+
@@ -85,7 +93,13 @@ function render(){
   if(modelHistory.render()||listing||comparing)return;
   filterRow();
   const q=st.query.toLowerCase().replace(/[\s._-]/g,'');
-  let subset=db.models.filter(m=>m.search.includes(q) && (st.view!=='saved'||saved.has(m.id)) && (st.cat==='全部'||st.cat===m.category) && when(m) && (st.year==='all'||when(m).date.startsWith(st.year)));
+  const filtered=db.models.filter(m=>m.search.includes(q) && (st.view!=='saved'||saved.has(m.id)) && (st.cat==='全部'||st.cat===m.category) && when(m));
+  let subset=filtered.filter(m=>inYear(when(m).date,st.year));
+  const counts=new Map();
+  for(const m of filtered)if(!st.vendor||m.vendor_id===st.vendor){
+    const y=when(m).date.slice(0,4);
+    counts.set(y,(counts.get(y)||0)+1);
+  }
   const vendors=[{id:0,name:'全部厂商'},...db.vendors];
   $('#companies').innerHTML='<h2>模型厂商'+(st.vendor?'<button data-vendor="0">重置</button>':icon('sliders-horizontal'))+'</h2>'+
    vendors.map(v=>'<button class="company '+(st.vendor===v.id?'selected':'')+'" data-vendor="'+v.id+'" aria-pressed="'+(st.vendor===v.id)+'">'+(v.id?logo(v):icon('layout-grid'))+esc(v.name)+'<small>'+subset.filter(m=>!v.id||m.vendor_id===v.id).length+'</small></button>'+(v.id?'':'<hr>')).join('');
@@ -96,7 +110,7 @@ function render(){
     return (st.desc?-1:1)*x.localeCompare(y)
   });
   const noSaved=st.view==='saved'&&!saved.size;
-  $('#results').innerHTML=subset.length ? (compare?chart(subset):feed(subset)):
+  $('#results').innerHTML=(!compare&&(subset.length||counts.size)) ? feed(subset,counts) : subset.length ? chart(subset):
     '<div class="empty">'+icon(noSaved?'bookmark':'search')+'<h2>'+(noSaved?'还没有收藏模型':'没有匹配的模型')+'</h2><p>'+(noSaved?'点击模型卡片右上角的书签，即可在这里查看。':'换个关键词，或清除当前的筛选条件。')+'</p><button class="primary" '+(noSaved?'data-nav="timeline"':'data-reset')+'>'+(noSaved?'浏览时间线':'清除筛选')+'</button></div>';
   updateMonth();
 }
@@ -115,7 +129,7 @@ function card(m){
  '<div class="cardline"><span>'+esc(m.vendor.name)+'</span>'+(e.kind==='开放权重'?'':'<span>'+esc(e.kind)+'</span>')+''+(m.context_len?'<span>'+esc(m.context_len)+' 上下文</span>':'')+'</div><p class="desc">'+esc(m.summary)+'</p></div>'+
  '<div class="opts">'+modelCompare.button(m)+savedButton(m)+'<a href="'+esc(src.url)+'" target="_blank" rel="noopener noreferrer" title="官方原文 · '+esc(src.publisher)+'" aria-label="查看 '+esc(m.name)+' 的官方原文">'+icon('arrow-up-right')+'</a></div></article>'
 }
-function feed(rows){
+function feed(rows,counts){
  const months=new Map();
  for(const m of rows){
    let d=when(m).date,key=d.slice(0,7);
@@ -124,7 +138,13 @@ function feed(rows){
    if(!days.has(d))days.set(d,[]);
    days.get(d).push(m);
  }
- let out='<div class="feed"><div>';
+ const rail='<div class="monthnav" aria-label="时间线快速跳转"><div class="yearnav" role="group" aria-label="年份快速跳转">'+
+   (st.desc?years:[...years].reverse()).map(y=>{
+     const count=counts.get(y)||0;
+     return '<button data-jump-year="'+y+'" '+(count?'':'disabled')+' title="'+y+' 年 · '+count+' 个模型">'+y+'</button>';
+   }).join('')+'</div><div class="monthlinks" role="group" aria-label="月份快速跳转"></div></div>';
+ let out='<div class="feed">'+rail+'<div>';
+ if(!rows.length)out+='<div class="empty"><h2>所选年份没有匹配的模型</h2><button class="primary" data-all-years>查看全部年份</button></div>';
  for(const [ym,days] of months){
    let n=Array.from(days.values()).flat().length;
    out+='<section class="month" id="m'+ym+'"><div class="month-title"><h2>'+ym.slice(0,4)+' 年 '+Number(ym.slice(5))+' 月</h2><span class="count">'+n+'</span></div>';
@@ -134,21 +154,37 @@ function feed(rows){
    }
    out+='</section>';
  }
- return out+'</div><div class="monthnav" aria-label="月份快速跳转"></div></div>';
+ return out+'</div></div>';
+}
+function jumpYear(year){
+ if(!year||!inYear(year,st.year)){
+   st.year='all';
+   render();
+ }
+ const target=year?$('.month[id^="m'+year+'"]'):$('.month');
+ target?.scrollIntoView({behavior:'instant',block:'start'});
+ updateMonth();
 }
 let frame;
 function updateMonth(){
- const rail=$('.monthnav');
+ const rail=$('.monthlinks');
  $('#top').hidden=scrollY<500;
  if(!rail)return;
  const sections=$$('.month');
+ if(!sections.length)return;
  let sec=sections[0];
  for(const s of sections)if(s.getBoundingClientRect().top<=innerHeight*0.35)sec=s;
  if(scrollY+innerHeight>=document.documentElement.scrollHeight-8)sec=sections.at(-1);
  const y=sec.id.slice(1,5),key=y+(st.desc?'-d':'-a');
  if(rail.dataset.key!==key){
    rail.dataset.key=key;
-   rail.innerHTML='<strong>'+y+'</strong>'+Array.from({length:12},(_,i)=>{
+   for(const b of $$('.yearnav button')){
+     const active=b.dataset.jumpYear===y;
+     b.classList.toggle('active',active);
+     if(active)b.setAttribute('aria-current','date');else b.removeAttribute('aria-current');
+     if(active&&b.parentElement.scrollWidth>b.parentElement.clientWidth)b.parentElement.scrollLeft=b.offsetLeft-(b.parentElement.clientWidth-b.offsetWidth)/2;
+   }
+   rail.innerHTML=Array.from({length:12},(_,i)=>{
      const n=st.desc?12-i:1+i,id='m'+y+'-'+String(n).padStart(2,'0');
      return '<button data-jump="'+id+'" '+(document.getElementById(id)?'':'disabled')+'>'+n+' 月</button>'
    }).join('');
@@ -307,6 +343,7 @@ document.addEventListener('click',e=>{
  if(d.cell)return showGroup(d.cell);
  if(d.close!=null)return modal.close();
  if(d.about!=null)return about();
+ if(d.jumpYear||d.allYears!==undefined)return jumpYear(d.jumpYear);
  if(d.jump)return document.getElementById(d.jump)?.scrollIntoView({behavior:'instant'});
  if(b.id==='top')return toTop();
  if(b.id==='sort')st.desc=!st.desc;
@@ -325,6 +362,7 @@ document.addEventListener('change',e=>{
  if(!f)return;
  st[f]=f==='vendor'?+e.target.value:e.target.value;
  render();
+ if(f==='year')toTop();
 });
 $('#query').addEventListener('click',()=>modelCompare.search());
 $('#query').addEventListener('input',e=>{st.query=e.target.value.trim();if(db){render();toTop()}});
