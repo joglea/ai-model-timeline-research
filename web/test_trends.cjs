@@ -5,9 +5,9 @@ const assert=require('node:assert/strict');
 const vm=require('node:vm');
 const read=name=>fs.readFileSync(path.join(__dirname,name),'utf8');
 const snapshot=JSON.parse(read('ModelLog.html').match(/const snapshot=(\{.+\});\r?\n/)[1]);
-const {trendLine,feeTrendLine,trendGroups,trendScale,trendAsOf,archiveSeries,modelPrices,priceTrends,modelHistory,historyMetrics,apiCost}=vm.runInNewContext(
+const {trendLine,feeTrendLine,trendGroups,trendScale,trendAsOf,archiveSeries,modelPrices,priceTrends,modelHistory,historyMetrics,apiCost,savingsInterval,intervalAsOf,intervalError}=vm.runInNewContext(
   ['prices','cost','list','history','trends'].map(n=>read('public/'+n+'.js')).join('\n')+
-  '\n({trendLine,feeTrendLine,trendGroups,trendScale,trendAsOf,archiveSeries,modelPrices,priceTrends,modelHistory,historyMetrics,apiCost})',
+  '\n({trendLine,feeTrendLine,trendGroups,trendScale,trendAsOf,archiveSeries,modelPrices,priceTrends,modelHistory,historyMetrics,apiCost,savingsInterval,intervalAsOf,intervalError})',
   {URLSearchParams,snapshot,db:snapshot,$:()=>null});
 const archive=JSON.parse(read('price_archive.json'));
 const ids=['qwen-max','o3','gemini-1-5-flash','deepseek-v4-pro'];
@@ -298,4 +298,91 @@ test('all published savings start at a verified same-tier launch and reconcile w
     count++;
   }
   assert.ok(count>50);
+});
+
+const accumulated=(id,from,to,usage=workload,options={},events)=>{
+  const line=historicalFee(id,'daily',usage,{mode:'cumulative',...options},'',events);
+  return savingsInterval(line,from,to,modelPrices.price);
+};
+
+test('calendar windows count both ends, apply cuts on their date and retain the pre-window tariff',()=>{
+  modelPrices.configure({cny_per_usd:7},'USD');
+  const r=accumulated('o3','2025-05-01','2025-06-30').range;
+  assert.equal(r.last.totals.days,61);
+  close(r.last.totals.saved,21*8.2);
+  close(r.last.totals.base,61*10.25);
+  close(r.last.totals.spent,40*10.25+21*2.05);
+  close(intervalAsOf(r.points,'2025-06-09').totals.saved,0);
+  close(intervalAsOf(r.points,'2025-06-10').totals.saved,8.2);
+  close(intervalAsOf(r.points,'2025-06-16').totals.saved,7*8.2);
+  close(accumulated('o3','2025-06-10','2025-06-10').range.last.totals.saved,8.2);
+  close(accumulated('o3','2025-07-01','2025-07-31').range.last.totals.saved,31*8.2);
+  assert.equal(accumulated('o3','2024-12-01','2025-01-01').reason,'区间内尚未发布');
+  assert.equal(accumulated('o3','2025-01-01','2025-04-16').range.last.totals.days,1);
+  assert.equal(accumulated('qwen-max','2025-06-01','2025-07-31').reason,'该档无可比首发价');
+});
+
+test('cumulative estimates reflect each cache adjustment, daily volume, FX, and a change to time-of-day billing',()=>{
+  modelPrices.configure(null);
+  const range=u=>accumulated('deepseek-v4-pro','2026-04-01','2026-06-30',u).range;
+  const r=range(workload);
+  assert.equal(r.start,'2026-04-24');
+  assert.equal(r.last.totals.days,68);
+  close(r.last.totals.saved,454.65);
+  close(range({...workload,calls:0}).last.totals.saved,0);
+  close(range({...workload,calls:200}).last.totals.saved,909.3);
+  const split=accumulated('deepseek-v4-pro','2026-08-01','2026-08-30',workload,{source:'launch'}).range;
+  assert.ok(split.partial);
+  assert.equal(split.end,'2026-08-16');
+  assert.equal(split.last.totals.days,16);
+  assert.equal(intervalAsOf(split.points,'2026-08-17'),undefined);
+  assert.equal(accumulated('deepseek-v4-pro','2026-08-19','2026-08-30').reason,'已改为分时计价');
+  modelPrices.configure({cny_per_usd:7},'USD');
+  close(range(workload).last.totals.saved,454.65/7);
+  modelPrices.configure({cny_per_usd:7},'CNY');
+  close(accumulated('o3','2025-06-01','2025-06-30').range.last.totals.saved,172.2*7);
+});
+
+test('leap day, price increases, reversed dates and shareable cumulative controls',()=>{
+  modelPrices.configure(null);
+  const records=events([3,5,1]);
+  records[0].day='2024-02-20';records[1].day='2024-02-29';records[2].day='2024-03-02';
+  const r=accumulated('test','2024-02-28','2024-03-02',{...workload,output:0},{},records).range;
+  assert.equal(r.last.totals.days,4);
+  close(intervalAsOf(r.points,'2024-03-01').totals.saved,-4);
+  close(r.last.totals.saved,-2);
+  assert.equal(intervalError('2024-02-29','2024-02-29','2024-02-29'),'');
+  assert.ok(intervalError('2025-02-29','2025-02-29','2026-12-01'));
+  assert.ok(intervalError('2025-04-16','2025-03-08','2026-12-01'));
+  assert.ok(intervalError('2026-01-01','2026-12-31','2026-12-01'));
+  priceTrends.restore(new URLSearchParams('chart=cost&mode=cumulative&from=2024-02-28&to=2024-03-02'));
+  const params=new URLSearchParams(priceTrends.params(ids));
+  assert.equal(params.get('from'),'2024-02-28');
+  assert.equal(params.get('to'),'2024-03-02');
+  assert.equal(params.get('mode'),'cumulative');
+  assert.ok(priceTrends.savings);
+});
+
+test('sparse interval calculation matches a day-by-day sum for every comparable published model',async()=>{
+  const {catalog,latestDay}=await modelHistory.dataset();
+  modelPrices.configure({cny_per_usd:6.68},'CNY');
+  let count=0;
+  for(const row of catalog){
+    const raw=feeTrendLine(row.m,row,{mode:'cumulative',cycle:'daily',source:'all',picks:new Map()},'',modelPrices.price,workload);
+    if(raw.reason)continue;
+    const r=savingsInterval(raw,'2024-01-01',latestDay,modelPrices.price).range;
+    if(!r)continue;
+    let saved=0,days=0;
+    for(let ms=Date.parse(r.start);ms<=Date.parse(r.end);ms+=86400000){
+      const day=new Date(ms).toISOString().slice(0,10);
+      const current=trendAsOf(raw.range.points,day);
+      saved+=raw.range.initial.price.amount-current.price.amount;
+      days++;
+    }
+    assert.equal(r.last.totals.days,days);
+    close(r.last.totals.saved,saved);
+    close(r.last.totals.base-r.last.totals.spent,saved);
+    count++;
+  }
+  assert.ok(count>40);
 });

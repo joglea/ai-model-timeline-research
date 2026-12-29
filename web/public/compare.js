@@ -443,7 +443,7 @@ const modelCompare=(()=>{
         trends=true;page();break;
       case 'trend-example':
         examples=true;ids=priceTrends.example(lookup);differences=false;priceOrder='';
-        if(priceTrends.savings)priceTrends.openSavings(priceTrends.cycle);else priceTrends.reset(priceTrends.fees);
+        if(priceTrends.savings)priceTrends.resetSavings();else priceTrends.reset(priceTrends.fees);
         page();break;
       case 'rank-savings':picker('',true,'',true);break;
       case 'compare-fees':

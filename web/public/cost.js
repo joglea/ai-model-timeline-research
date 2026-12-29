@@ -234,6 +234,7 @@ const apiCost=(()=>{
       box.addEventListener('input',()=>change(box));
     }
     box.hidden=false;
+    box.classList.toggle('fee-cumulative',trend==='cumulative');
     const savings=trend==='savings',launch=trend==='launch';
     box.querySelector('.fee-order>span').textContent=(launch?'节省周期':savings?'按节省额排序':trend?'费用周期':'按费用排序')+' · 每月按 '+monthDays+' 天';
     const status=box.querySelector('.fee-status');

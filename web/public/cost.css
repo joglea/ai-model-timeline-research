@@ -1,6 +1,13 @@
 /* Preserve keyboard focus as the tables recalculate on input. */
 #fee-panel{display:grid;align-items:center;grid-template-columns:1.1fr repeat(4,minmax(0,1fr)) 1.36fr;gap:clamp(12px,1.55vw,24px);padding:14px 17px;margin-top:16px;border-radius:14px;background:var(--panel);border:1px solid var(--border);box-shadow:var(--shadow);font-size:13px}
 #fee-panel[hidden]{display:none}
+#fee-panel.fee-cumulative .fee-order{display:none}
+@media(min-width:996px){
+ #fee-panel.fee-cumulative{grid-template-columns:1.1fr repeat(4,minmax(0,1fr))}
+}
+@media(min-width:761px) and (max-width:995px){
+ #fee-panel.fee-cumulative .fee-intro{grid-column:1/-1}
+}
 .fee-title,.fee-field>span,.fee-sort,.fee-buttons{display:flex;align-items:center;gap:7px}
 .fee-title{color:var(--ink);font-size:14px;font-weight:620;white-space:nowrap}
 .fee-title>.icon{color:var(--blue);width:18px;height:18px}
