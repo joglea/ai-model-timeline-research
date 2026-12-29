@@ -216,3 +216,86 @@ test('a fee chart keeps its cycle, filters and discount mode when shared',()=>{
   priceTrends.restore(new URLSearchParams('chart=cost&cycle=invalid'));
   assert.equal(new URLSearchParams(priceTrends.params(ids)).get('cycle'),'cost');
 });
+
+test('savings compare each observation with the actual launch, including when the window starts later',()=>{
+  modelPrices.configure({cny_per_usd:7},'USD');
+  const options={mode:'savings'};
+  for(const cycle of ['cost','daily','monthly']){
+    const r=historicalFee('o3',cycle,workload,options,'2025-05-01').range;
+    assert.ok(r.launch);
+    assert.equal(r.initial.savings[cycle],0);
+    assert.equal(r.initial.day,'2025-04-16');
+    assert.equal(r.points.length,1);
+    close(r.points[0].savings.cost,.082);
+    close(r.points[0].savings.daily,8.2);
+    close(r.points[0].savings.monthly,246);
+    assert.equal(r.last.savings.code,'USD-fee');
+  }
+  const missing=historicalFee('qwen-max','cost',workload,options);
+  assert.equal(missing.range,null);
+  assert.match(missing.reason,/首发价/);
+  const rows=events([12,8,4]);
+  rows[0].kind='capture';rows[1].kind='launch';
+  const range=historicalFee('test','cost',{...workload,output:0},options,'',rows).range;
+  assert.equal(range.initial.day,rows[1].day);
+  assert.equal(range.points.length,2);
+  close(range.last.savings.cost,4*workload.input/1e6/7);
+});
+test('launch savings reflect changing cache tariffs, negative values, no FX and zero calls',()=>{
+  modelPrices.configure(null);
+  const options={mode:'savings'};
+  const deep=historicalFee('deepseek-v4-pro','monthly',workload,options);
+  close(deep.range.last.savings.monthly,203.625);
+  assert.ok(deep.range.points[2].savings.cost>deep.range.points[1].savings.cost);
+  const gem=historicalFee('gemini-1-5-flash','cost',workload,options);
+  assert.ok(gem.range.initial.rate.cost.fallback);
+  close(gem.range.last.savings.cost,.003+0.00078125);
+  assert.equal(trendGroups([gem,deep],'savings').keys.length,2);
+  const rise=historicalFee('rise','daily',{...workload,output:0,calls:0},options,'',events([1,3])).range;
+  close(rise.last.savings.cost,-.02);
+  assert.equal(rise.last.savings.daily,0);
+  assert.equal(rise.last.savings.monthly,0);
+  modelPrices.configure({cny_per_usd:7},'CNY');
+  const usd=historicalFee('o3','daily',workload,options);
+  close(usd.range.last.savings.monthly,246*7);
+  assert.equal(trendGroups([usd,deep],'savings').keys.length,1);
+});
+test('launch savings mode and cycle survive sharing and do not replace price history',()=>{
+  priceTrends.restore(new URLSearchParams('chart=cost&mode=savings&cycle=daily&period=30&currency=USD'));
+  assert.ok(priceTrends.savings);
+  const q=new URLSearchParams(priceTrends.params(ids));
+  assert.equal(q.get('mode'),'savings');
+  assert.equal(q.get('cycle'),'daily');
+  assert.equal(q.get('period'),'30');
+  assert.equal(q.get('currency'),'USD');
+  priceTrends.setFees(false);
+  assert.equal(new URLSearchParams(priceTrends.params(ids)).get('chart'),'price');
+  priceTrends.openSavings('monthly');
+  assert.equal(priceTrends.cycle,'monthly');
+  assert.ok(priceTrends.fees&&priceTrends.savings);
+});
+test('all published savings start at a verified same-tier launch and reconcile with the fee curve',async()=>{
+  const {catalog}=await modelHistory.dataset();
+  modelPrices.configure({cny_per_usd:6.68},'CNY');
+  apiCost.restore(workload);
+  const candidates=priceTrends.launchOptions();
+  assert.ok(candidates.has('o3')&&!candidates.has('qwen-max'));
+  let count=0;
+  for(const row of catalog){
+    const result=feeTrendLine(row.m,row,{mode:'savings',cycle:'monthly',source:'all',picks:new Map()},'',modelPrices.price,workload);
+    if(!result.range)continue;
+    const {initial,points}=result.range;
+    assert.equal(candidates.has(row.m.id),points.length>1);
+    if(points.length===1)assert.equal(result.reason,'仅有首发价');
+    assert.equal(initial.rev.kind,'launch');
+    assert.ok(modelHistory.hasLaunch(row.m));
+    for(const p of points){
+      assert.equal(p.rate.code,initial.rate.code);
+      close(p.savings.monthly,initial.price.amount-p.price.amount);
+      close(p.savings.cost*workload.calls,p.savings.daily);
+      close(p.savings.daily*30,p.savings.monthly);
+    }
+    count++;
+  }
+  assert.ok(count>50);
+});

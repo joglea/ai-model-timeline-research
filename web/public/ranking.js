@@ -4,16 +4,6 @@ const rankingPeriods={'7':'近 7 天','30':'近 30 天','90':'近 90 天',all:'�
 const savingColumns={drop:'费用降幅',cost:'单次节省',daily:'每日节省',monthly:'每月节省'};
 const feeMetric=key=>key==='cost'||key==='savings';
 
-// Deduct the two unrounded request costs in their common original currency.
-// Use one FX quote for the net amount and scale it with the same workload.
-function rankingSavings(window,calls,convert){
-  const {first,last}=window;
-  const native=first.rate.cost.amount-last.rate.cost.amount;
-  const {amount,code}=convert({amount:native,code:first.rate.code});
-  const daily=amount*calls;
-  return {code,cost:amount,daily,monthly:daily*monthDays};
-}
-
 // Work from the same comparable segment as the trend chart. Never fill a gap in sampled
 // data with a price from outside the window. A dated adjustment can establish its own old rate.
 function rankingWindow(points,asOf,period){
@@ -52,7 +42,7 @@ function rankingRows(catalog,asOf,filters,usage,convert){
     const windows={};
     for(const key of Object.keys(rankingPeriods)){
       const w=rankingWindow(line.range.points,asOf,key);
-      if(w&&savings)w.savings=rankingSavings(w,usage.calls,convert);
+      if(w&&savings)w.savings=feeSavings(w.first,w.last,usage.calls,convert);
       windows[key]=w;
     }
     if(Object.values(windows).some(Boolean))result.push({m,pick:line.pick,windows});
@@ -228,6 +218,7 @@ const modelRanking=(()=>{
     const title=savings?select('savingOrder','节省排序依据',savingColumns,order):'<b>'+label+'</b>';
     const head='<div class="rk-head"><div>'+title+'<span>截至 '+(latestDay?toDate(latestDay):'—')+' · '+ranked.length+
       ' 个可比，<strong>'+drops.length+' 个降价</strong></span></div><div>'+
+      (savings?'<button class="rk-link" data-mc="rank-savings">'+priceTrends.icon+'首发节省走势</button>':'')+
       (top.length>1?'<a class="rk-link" href="'+chart(top)+'">'+priceTrends.icon+'对比前 '+top.length+' 名</a>':'')+
       '<button class="rk-toggle" data-rank="show" data-value="'+(all?'cuts':'all')+'" aria-pressed="'+all+'">全部可比</button>'+
       '<button class="rk-sort" data-rank="direction">'+icon(state.sort==='asc'?'arrow-up-narrow-wide':'arrow-down-narrow-wide')+
@@ -305,5 +296,5 @@ const modelRanking=(()=>{
     else if(cycle)state.cycle=cycle;
     page=1;draw();
   }
-  return {render,route,click,change,recalculate};
+  return {render,route,click,change,recalculate,get cycle(){return state.cycle;}};
 })();

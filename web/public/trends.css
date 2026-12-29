@@ -54,6 +54,15 @@
 .tc-narrow small{display:inline;margin-left:6px;font-size:10px}
 .tc-board small{display:block;font-size:11.5px;color:var(--quiet);line-height:1.5;margin-top:3px}
 .tc-note{color:var(--sub);line-height:1.8;font-size:12px;margin:13px var(--pad) 18px}
+.tc-skipped{margin:-6px var(--pad) 15px;color:var(--sub);font-size:12px;line-height:1.65;overflow-wrap:anywhere}
+.tc-saved .tc-row{grid-template-columns:minmax(0,1.3fr) minmax(0,1.1fr) repeat(2,minmax(0,.92fr)) minmax(0,2.55fr) 26px;gap:12px}
+.tc-saved-values{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:3px;text-align:right;align-items:stretch}
+.tc-saved-values>div{padding:7px 5px;border-radius:7px}
+.tc-saved-values .tc-chosen{background:var(--pale);color:var(--blue);font-weight:650}
+.tc-head .tc-saved-values>div{padding-block:1px}
+.tc-saved-values>div:not(.tc-chosen) b{font-weight:520}
+.tc-saved-values .tc-chosen b{font-weight:700}
+.tc-no-launch{color:var(--sub);font-size:12px}
 .tc-row{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(0,1.3fr) repeat(2,minmax(0,1fr)) minmax(0,.75fr) 26px;align-items:center;gap:15px;padding:14px var(--pad);border-top:1px solid var(--border);font-size:13px;overflow-wrap:anywhere}
 .tc-head{font-size:12px;padding-block:10px;color:var(--sub);background:var(--soft)}
 .tc-name{padding:0;text-align:left;font-weight:650;font-size:14px;overflow-wrap:anywhere}
@@ -69,12 +78,18 @@
 .tc-empty{padding:52px 16px;text-align:center;color:var(--sub);font-size:14px}
 .tc-empty button{margin:6px}
 @media(max-width:960px){
+ .tc-saved .tc-row{font-size:12px;gap:7px}
+ .tc-saved-values>div{padding-inline:2px}
  .ph-view #toolbar{flex-wrap:wrap}
  .ph-filters{flex-wrap:wrap}
  .tc-board{--pad:14px}
  .tc-row{gap:9px}
 }
 @media(max-width:800px){
+ .tc-saved .tc-row:not(.tc-head){grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+ .tc-saved-values,.tc-no-launch{grid-column:1/-1}
+ .tc-saved-values{text-align:center;gap:4px}
+ .tc-saved-values>div:not(.tc-chosen){background:var(--soft)}
  .tc-head{display:none}
  .tc-row:not(.tc-head){grid-template-columns:repeat(3,minmax(0,1fr));position:relative}
  .tc-model,.tc-lane{grid-column:1/-1}
@@ -104,6 +119,7 @@
  .mc-views .icon{display:none}
 }
 @media(max-width:390px){
+ .tc-board .fx-strip .tc-tabs button{padding:0 3px}
  .mc-tools:has(.mc-views){gap:6px}
  .mc-tools:has(.mc-views) .primary{padding-inline:7px}
  .mc-tools:has(.mc-views) .primary .icon{display:none}

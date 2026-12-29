@@ -36,6 +36,8 @@
 .rk-board .tc-tabs [aria-pressed=true] span{background:var(--pale)}
 .rk-head{justify-content:space-between;gap:10px;flex-wrap:wrap;padding:14px 18px;font-size:12px;color:var(--sub)}
 .rk-head>div{gap:13px}
+.rk-head:has([data-mc="rank-savings"])>div{flex-wrap:wrap;gap:8px 12px}
+.rk-head button.rk-link{flex-shrink:0}
 .rk-head b{font-size:16px;font-weight:650;color:var(--ink)}
 .rk-head strong{color:var(--cut-ink);font-weight:600}
 .rk-head .ph-select{height:32px;font-size:14px;color:var(--blue);font-weight:650;border-color:transparent;background:var(--pale);padding-inline:10px}
@@ -118,6 +120,8 @@
  .rk-board .tc-tabs button{flex:1;justify-content:center}
 }
 @media(max-width:600px){
+ .rk-head:has([data-mc="rank-savings"])>div:nth-child(2){display:grid;grid-template-columns:1fr 1fr}
+ .rk-head:has([data-mc="rank-savings"]) .rk-link{justify-content:center}
  .rk-view .hero{height:100px}
  .rk-view #main{margin-top:13px}
  .rk-view #results{margin-top:10px}

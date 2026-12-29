@@ -10,6 +10,14 @@ function parseQuantity(raw){
 const monthDays=30;
 const costPeriods={cost:'单次费用',daily:'每日费用',monthly:'每月费用'};
 const costField={cost:'amount',daily:'daily',monthly:'monthly'};
+
+// Convert the unrounded difference once for all three periods.
+function feeSavings(first,last,calls,convert){
+  const native=first.rate.cost.amount-last.rate.cost.amount;
+  const {amount,code}=convert({amount:native,code:first.rate.code});
+  const daily=calls?amount*calls:0;
+  return {code,cost:amount,daily,monthly:daily*monthDays};
+}
 function parseHitRate(raw){
   const text=String(raw).trim().replace(/[%％]$/,'').trim();
   if(!/^(?:\d+(?:\.\d+)?|\.\d+)$/.test(text))return null;
@@ -226,8 +234,8 @@ const apiCost=(()=>{
       box.addEventListener('input',()=>change(box));
     }
     box.hidden=false;
-    const savings=trend==='savings';
-    box.querySelector('.fee-order>span').textContent=(savings?'按节省额排序':trend?'费用周期':'按费用排序')+' · 每月按 '+monthDays+' 天';
+    const savings=trend==='savings',launch=trend==='launch';
+    box.querySelector('.fee-order>span').textContent=(launch?'节省周期':savings?'按节省额排序':trend?'费用周期':'按费用排序')+' · 每月按 '+monthDays+' 天';
     const status=box.querySelector('.fee-status');
     status.classList.toggle('fee-warn',!usage);
     status.textContent=usage?count+(st.view==='ranking'?' 个可比':' 个可估算'):box.querySelector('[name=hitRate][aria-invalid=true]')?'命中率须为 0–100%':'请输入非负整数';
@@ -236,9 +244,9 @@ const apiCost=(()=>{
       button.disabled=!trend&&(!usage||count===0);
       button.classList.toggle('fee-active',active);
       button.setAttribute('aria-pressed',String(active));
-      button.setAttribute('aria-label',savings?costPeriods[key].slice(0,2)+'节省金额':costPeriods[key]+(trend?'':'排序'));
+      button.setAttribute('aria-label',savings||launch?costPeriods[key].slice(0,2)+'节省金额':costPeriods[key]+(trend?'':'排序'));
       button.innerHTML=costPeriods[key].slice(0,2)+(trend?'':icon(active&&dir===-1?'arrow-down-narrow-wide':'arrow-up-narrow-wide'));
-      button.title=savings?'按'+costPeriods[key].slice(0,2)+'节省金额排序':
+      button.title=launch?'查看'+costPeriods[key].slice(0,2)+'节省走势':savings?'按'+costPeriods[key].slice(0,2)+'节省金额排序':
         trend?'查看'+costPeriods[key]+'走势':'按'+costPeriods[key]+(active&&dir===1?'降序':'升序')+'排列';
     }
   }

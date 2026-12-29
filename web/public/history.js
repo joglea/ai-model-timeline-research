@@ -159,7 +159,7 @@ const modelHistory=(()=>{
   const defaults={metric:'input',period:'all',vendor:'',source:'all',status:'all',model:'',tier:0,lane:''};
   const state={...defaults},size=12;
   let autoMetric=false;
-  let catalog,request,error=false,observer,latestDay,selection,results=[],page=1,query='',lastFetch=0;
+  let catalog,launchIds,request,error=false,observer,latestDay,selection,results=[],page=1,query='',lastFetch=0;
   const official=rev=>rev.rank>55;
   const label=rev=>({archive:'官网存档',directory:'目录快照',report:'媒体报道',official:'厂商公告'})[rev.authority]||(official(rev)?'厂商报价':rev.rank?'第三方参考':'原始记录');
   const amount=p=>p?modelPrices.amount(p):'—';
@@ -213,6 +213,7 @@ const modelHistory=(()=>{
         return {m,series:archiveSeries(archive[m.id]||[],days,m.id)};
       });
       latestDay=catalog.flatMap(x=>x.series.map(s=>s.days.at(-1).day)).sort().at(-1);
+      launchIds=new Set(Object.keys(archive).filter(id=>archive[id].some(e=>e.kind==='launch')));
       lastFetch=Date.now();
       return {catalog,latestDay};
     })().finally(()=>{request=null;});
@@ -562,6 +563,8 @@ const modelHistory=(()=>{
     $('[data-ph-select="'+key+'"]')?.focus({preventScroll:true});
   }
   return {render:renderHistory,click,change:changeControl,entry,route,dataset,sources,periods,label,
+    hasLaunch:m=>launchIds?.has(m.id)??!!m.launch_price,
+    launchRows:()=>catalog?.filter(row=>launchIds.has(row.m.id)),
     current:()=>({id:selection?.m.id,metric:state.metric,period:state.period,source:state.source,
       lane:selection?.picked.key,tier:state.tier})};
 })();

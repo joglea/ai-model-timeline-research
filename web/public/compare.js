@@ -77,7 +77,7 @@ const modelCompare=(()=>{
   const norm=s=>s.toLowerCase().replace(/[\s._-]/g,'');
   const smallLogo=v=>'<span class="mc-logo">'+logo(v)+'</span>';
   let ids=[], draft, examples=false, pristine=true, differences=false, ordered=[],lookup,resize;
-  let priceOrder='',trends=false,chooseTrends=false,chooseFees=false;
+  let priceOrder='',trends=false,chooseTrends=false,chooseFees=false,chooseSavings=false;
   let beforeRankingPreview=null;
   function valid(items) {
     return [...new Set((Array.isArray(items)?items:[]).filter(id=>lookup.has(id)))];
@@ -181,6 +181,8 @@ const modelCompare=(()=>{
   function picker(text='',plot=st.view===urlName&&trends,seed='',fees=plot&&st.view===urlName&&priceTrends.fees) {
     chooseTrends=plot;
     chooseFees=fees;
+    chooseSavings=fees&&(st.view==='ranking'||st.view===urlName&&priceTrends.savings);
+    const candidates=chooseSavings?priceTrends.launchOptions():null;
     draft=new Set(examples&&st.view!==urlName?[]:ids);
     if(seed)draft.add(seed);
     show('<div class="mc-picker"><div class="drawer-head"><h2 id="dialogtitle">选择对比模型</h2>'+closeBtn+'</div>'+
@@ -188,7 +190,7 @@ const modelCompare=(()=>{
       '<select id="mc-vendor" aria-label="按厂商筛选模型"><option value="">全部厂商</option>'+
       db.vendors.map(v=>'<option value="'+v.id+'">'+esc(v.name)+'</option>').join('')+'</select></div>'+
       '<div id="mc-chips"></div><div class="mc-count"><span id="mc-total"></span>'+
-      (plot?'<label><input id="mc-quoted" type="checkbox" checked>有报价</label>':'')+
+      (plot?'<label><input id="mc-quoted" type="checkbox" checked>'+(candidates?'首发价可比':chooseSavings?'有首发价':'有报价')+'</label>':'')+
       '<label><input id="mc-saved" type="checkbox">只看收藏</label></div>'+
       '<div id="mc-list" aria-label="模型列表"></div>'+
       '<div class="mc-confirm"><button class="mc-clear" data-mc="resetDraft">清空已选</button><button class="category" data-close>取消</button>'+
@@ -199,7 +201,8 @@ const modelCompare=(()=>{
       if(reset){limit=50;list.scrollTop=0;}
       const queries=input.value.toLowerCase().trim().split(/\s+/).map(norm);
       const quoted=$('#mc-quoted')?.checked;
-      const rows=ordered.filter(m=>(!quoted||m.has_archive||m.spec?.api_price?.length)&&(!vendor.value||m.vendor_id===+vendor.value)&&(!fav.checked||saved.has(m.id))&&queries.every(q=>m.search.includes(q)));
+      const available=m=>chooseSavings?(candidates?.has(m.id)??modelHistory.hasLaunch(m)):m.has_archive||m.spec?.api_price?.length;
+      const rows=ordered.filter(m=>(!quoted||available(m))&&(!vendor.value||m.vendor_id===+vendor.value)&&(!fav.checked||saved.has(m.id))&&queries.every(q=>m.search.includes(q)));
       $('#mc-total').textContent=rows.length+' 个匹配版本';
       list.innerHTML=rows.slice(0,limit).map(m=>'<label class="mc-option">'+smallLogo(m.vendor)+
         '<span><b>'+esc(m.name)+'</b><small>'+esc(m.vendor.name)+' · '+esc(m.category)+' · '+toDate(m.primary.date)+'</small></span>'+
@@ -222,7 +225,7 @@ const modelCompare=(()=>{
   function updatePicker(){
     $('#mc-chips').innerHTML=Array.from(draft,id=>'<button data-unpick="'+esc(id)+'" aria-label="从待选中移除 '+esc(lookup.get(id).name)+'">'+esc(lookup.get(id).name)+icon('x')+'</button>').join('');
     $$('#mc-list input').forEach(i=>i.checked=draft.has(i.value));
-    $('#mc-apply').textContent=(chooseFees?'查看费用走势':chooseTrends?'查看走势':'查看对比')+'（'+draft.size+'）';
+    $('#mc-apply').textContent=(chooseSavings?'查看节省走势':chooseFees?'查看费用走势':chooseTrends?'查看走势':'查看对比')+'（'+draft.size+'）';
     $('#mc-apply').disabled=draft.size===0;
   }
 
@@ -435,12 +438,14 @@ const modelCompare=(()=>{
       case 'matrix':trends=false;page();break;
       case 'fees':
       case 'trends':
-        if(!trends&&examples){ids=priceTrends.example(lookup);priceTrends.reset();}
+        if(!trends&&examples){ids=priceTrends.example(lookup,d.mc==='fees');priceTrends.reset();}
         priceTrends.setFees(d.mc==='fees');
         trends=true;page();break;
       case 'trend-example':
         examples=true;ids=priceTrends.example(lookup);differences=false;priceOrder='';
-        priceTrends.reset(priceTrends.fees);page();break;
+        if(priceTrends.savings)priceTrends.openSavings(priceTrends.cycle);else priceTrends.reset(priceTrends.fees);
+        page();break;
+      case 'rank-savings':picker('',true,'',true);break;
       case 'compare-fees':
         picker('',true,modelHistory.current().id,true);break;
       case 'compare-trends':{
@@ -454,6 +459,7 @@ const modelCompare=(()=>{
       case 'apply':
         if(!draft.size)break;
         setSelection([...draft]);
+        if(chooseSavings&&st.view==='ranking')priceTrends.openSavings(modelRanking.cycle);
         if(chooseTrends&&st.view==='prices'){
           priceTrends.fromHistory(modelHistory.current(),ids);
           priceTrends.setFees(chooseFees);
