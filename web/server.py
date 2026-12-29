@@ -1,0 +1,172 @@
+"""Local ModelLog server. Python 3.10+, standard library only."""
+from contextlib import contextmanager
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from pathlib import Path
+import argparse
+import json
+import gzip
+import re
+import sqlite3
+import webbrowser
+import exchange
+
+ROOT = Path(__file__).resolve().parent
+DATABASE = ROOT / "models.sqlite3"
+PUBLIC = ROOT / "public"
+
+
+@contextmanager
+def connect():
+    db = sqlite3.connect(DATABASE, timeout=20)
+    db.row_factory = sqlite3.Row
+    db.execute("PRAGMA foreign_keys=ON")
+    try:
+        with db:
+            yield db
+    finally:
+        db.close()
+
+
+def initialize():
+    with connect() as db:
+        if not db.execute("SELECT 1 FROM sqlite_schema WHERE type='table'").fetchone():
+            db.executescript((ROOT / "catalog.sql").read_text(encoding="utf-8"))
+        exchange.setup(db)
+
+
+def catalog(local=True,details=True):
+    with connect() as db:
+        db.execute("BEGIN")
+        def rows(sql):
+            return [dict(r) for r in db.execute(sql)]
+        vendors = rows("SELECT * FROM vendors ORDER BY position")
+        models = {m["id"]: dict(m, events=[]) for m in rows("SELECT * FROM models ORDER BY rowid")}
+        spec_report = None
+        if details and db.execute("SELECT 1 FROM sqlite_schema WHERE name='model_specs'").fetchone():
+            for s in rows("SELECT * FROM model_specs"):
+                m = models[s.pop("model_id")]
+                s['evidence'] = json.loads(s['evidence'])
+                if s['api_price']:
+                    s['api_price'] = json.loads(s['api_price'])
+                for field in ('context_len','max_output'):
+                    m[field] = s[field] or m[field]
+                m['spec'] = s
+            if db.execute("SELECT 1 FROM sqlite_schema WHERE name='spec_log'").fetchone():
+                spec_report = dict(db.execute("""SELECT max(checked_at) checked,
+                   count(*) total, sum(status='ok') passed FROM spec_log
+                   WHERE id IN (SELECT max(id) FROM spec_log GROUP BY source)""").fetchone())
+        events = {e["id"]: dict(e, sources=[]) for e in rows("SELECT * FROM events ORDER BY date,id")}
+        for event in events.values():
+            models[event["model_id"]]["events"].append(event)
+        for link in rows("SELECT * FROM evidence ORDER BY source_id"):
+            events[link["event_id"]]["sources"].append(link["source_id"])
+        sources = {s["id"]: s for s in rows("SELECT * FROM sources")}
+        saved = [r[0] for r in db.execute("SELECT model_id FROM bookmarks ORDER BY saved_at DESC")] if local else []
+        if db.execute("SELECT 1 FROM sqlite_schema WHERE name='collection_log'").fetchone():
+            latest=rows("""SELECT source,status,finished_at FROM collection_log
+                           WHERE id IN (SELECT MAX(id) FROM collection_log GROUP BY source)
+                           AND source NOT IN ('seed24','seed25')""")
+        else:
+            latest=[]
+        return dict(models=list(models.values()), vendors=vendors, sources=sources, saved=saved, exchange=exchange.latest(db),
+                    local=local, reports=latest, spec_report=spec_report, checked=max(s["verified_on"] for s in sources.values()))
+
+
+def webpage(snapshot=False):
+    markup = (PUBLIC / "index.html").read_text(encoding="utf-8")
+    for filename in ["symbols.svg", "style.css", "app.js", "font.css"]:
+        content = (PUBLIC / filename).read_text(encoding="utf-8")
+        if filename == "app.js":
+            content = "\n".join((PUBLIC / module).read_text(encoding="utf-8")
+                                for module in ("prices.js", "cost.js", "compare.js", "list.js")) + "\n" + content
+        elif filename == "style.css":
+            content += "\n" + "\n".join((PUBLIC / module).read_text(encoding="utf-8")
+                                       for module in ("compare.css", "list.css", "prices.css", "cost.css"))
+        markup = markup.replace("{{"+filename+"}}", content)
+    payload = "null"
+    if snapshot:
+        data = catalog(False)
+        payload = json.dumps(data, ensure_ascii=False).replace("<", r"\u003c")
+    return markup.replace("{{data}}", payload)
+
+
+class Handler(BaseHTTPRequestHandler):
+    def is_local(self):
+        # Never expose the owner's bookmarks to a reverse proxy.
+        host=self.headers.get("Host","").lower()
+        return (host in {f"127.0.0.1:{self.server.server_port}",f"localhost:{self.server.server_port}"}
+                and not any(k.lower().startswith(("cf-","x-forwarded-","forwarded","x-real-ip")) for k in self.headers))
+
+    def respond(self, body, mime, status=200):
+        binary = body.encode("utf-8")
+        self.send_response(status)
+        if "gzip" in self.headers.get("Accept-Encoding","") and len(binary)>2048:
+            binary=gzip.compress(binary,compresslevel=4)
+            self.send_header("Content-Encoding","gzip")
+        self.send_header("Vary","Accept-Encoding")
+        self.send_header("X-Content-Type-Options","nosniff")
+        self.send_header("X-Frame-Options","DENY")
+        self.send_header("Referrer-Policy","no-referrer")
+        self.send_header("Content-Type", mime + "; charset=utf-8")
+        self.send_header("Cache-Control", "no-store")
+        self.send_header("Content-Length", str(len(binary)))
+        self.end_headers()
+        if self.command != 'HEAD':
+            self.wfile.write(binary)
+
+    def do_HEAD(self):
+        self.do_GET()
+
+    def do_GET(self):
+        path = self.path.split("?")[0]
+        if path in ("/", "/index.html"):
+            self.respond(webpage(), "text/html")
+        elif path == "/healthz":
+            with connect() as db:
+                data = dict(db.execute("""SELECT (SELECT count(*) FROM vendors) vendors,
+                    (SELECT count(*) FROM models) models,(SELECT count(*) FROM events) events""").fetchone())
+            self.respond(json.dumps(data),"application/json")
+        elif path == "/api/catalog":
+            self.respond(json.dumps(catalog(self.is_local()), ensure_ascii=False), "application/json")
+        elif path == "/api/exchange":
+            with connect() as db:
+                rate = exchange.latest(db)
+            self.respond(json.dumps(rate), "application/json")
+        elif path == "/licenses":
+            self.respond((PUBLIC / "LICENSES.txt").read_text(encoding="utf-8"),"text/plain")
+        else:
+            self.send_error(404)
+
+    def change_bookmark(self):
+        match = re.fullmatch(r"/api/bookmarks/([a-zA-Z0-9-]+)", self.path)
+        if not match:
+            return self.send_error(404)
+        if not self.is_local() or self.headers.get("Origin") != "http://" + self.headers.get("Host", ""):
+            return self.send_error(403)
+        model = match.groups()
+        with connect() as db:
+            if not db.execute("SELECT id FROM models WHERE id=?", model).fetchone():
+                return self.send_error(404)
+            db.execute("INSERT OR IGNORE INTO bookmarks(model_id) VALUES(?)" if self.command=="PUT"
+                       else "DELETE FROM bookmarks WHERE model_id=?", model)
+        self.respond("{}", "application/json")
+
+    do_PUT = do_DELETE = change_bookmark
+
+
+if __name__ == "__main__":
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--port", type=int, default=8751)
+    parser.add_argument("--open", action="store_true")
+    parser.add_argument("--export", action="store_true", help="Write a self-contained offline snapshot")
+    args = parser.parse_args()
+    initialize()
+    if args.export:
+        (ROOT / "ModelLog.html").write_text(webpage(True), encoding="utf-8")
+    else:
+        with ThreadingHTTPServer(("127.0.0.1", args.port), Handler) as server:
+            url = f"http://127.0.0.1:{args.port}/"
+            print(url, flush=True)
+            if args.open:
+                webbrowser.open(url)
+            server.serve_forever()

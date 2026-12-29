@@ -1,0 +1,1181 @@
+{
+ "4o-image-generation": {},
+ "chatglm": {},
+ "chatglm-6b": {
+  "config": "https://huggingface.co/zai-org/chatglm-6b/raw/main/config.json"
+ },
+ "chatglm-6b-v1-1": {},
+ "chatglm2-6b": {
+  "config": "https://huggingface.co/zai-org/chatglm2-6b/raw/main/config.json"
+ },
+ "chatglm2-6b-32k": {
+  "config": "https://huggingface.co/zai-org/chatglm2-6b-32k/raw/main/config.json"
+ },
+ "chatglm3-6b": {
+  "config": "https://huggingface.co/zai-org/chatglm3-6b/raw/main/config.json"
+ },
+ "chatglm3-6b-128k": {
+  "config": "https://huggingface.co/zai-org/chatglm3-6b-128k/raw/main/config.json"
+ },
+ "chatglm3-6b-32k": {
+  "config": "https://huggingface.co/zai-org/chatglm3-6b-32k/raw/main/config.json"
+ },
+ "chatglm3-6b-base": {
+  "config": "https://huggingface.co/zai-org/chatglm3-6b-base/raw/main/config.json"
+ },
+ "clip": {},
+ "codegeex2": {},
+ "codegeex4-all-9b": {
+  "config": "https://huggingface.co/zai-org/codegeex4-all-9b/raw/main/config.json"
+ },
+ "codex-mini": {
+  "code": "codex-mini-latest",
+  "page": "https://developers.openai.com/api/docs/models/codex-mini-latest.md"
+ },
+ "cogvideo": {},
+ "cogvideox-2b": {},
+ "cogvideox-3": {},
+ "cogvideox-5b": {},
+ "cogvideox-5b-i2v": {},
+ "cogvideox1-5": {},
+ "dall-e": {},
+ "dall-e-2": {
+  "code": "dall-e-2",
+  "page": "https://developers.openai.com/api/docs/models/dall-e-2.md"
+ },
+ "dall-e-3": {
+  "code": "dall-e-3",
+  "page": "https://developers.openai.com/api/docs/models/dall-e-3.md"
+ },
+ "deepseek-coder-1-3b-base": {
+  "config": "https://huggingface.co/deepseek-ai/deepseek-coder-1.3b-base/raw/main/config.json"
+ },
+ "deepseek-coder-1-3b-instruct": {
+  "config": "https://huggingface.co/deepseek-ai/deepseek-coder-1.3b-instruct/raw/main/config.json"
+ },
+ "deepseek-coder-33b-base": {
+  "config": "https://huggingface.co/deepseek-ai/deepseek-coder-33b-base/raw/main/config.json"
+ },
+ "deepseek-coder-33b-instruct": {
+  "config": "https://huggingface.co/deepseek-ai/deepseek-coder-33b-instruct/raw/main/config.json"
+ },
+ "deepseek-coder-6-7b-base": {
+  "config": "https://huggingface.co/deepseek-ai/deepseek-coder-6.7b-base/raw/main/config.json"
+ },
+ "deepseek-coder-6-7b-instruct": {
+  "config": "https://huggingface.co/deepseek-ai/deepseek-coder-6.7b-instruct/raw/main/config.json"
+ },
+ "deepseek-coder-7b-base-v1-5": {
+  "config": "https://huggingface.co/deepseek-ai/deepseek-coder-7b-base-v1.5/raw/main/config.json"
+ },
+ "deepseek-coder-7b-instruct-v1-5": {
+  "config": "https://huggingface.co/deepseek-ai/deepseek-coder-7b-instruct-v1.5/raw/main/config.json"
+ },
+ "deepseek-coder-v2-0614": {
+  "config": "https://huggingface.co/deepseek-ai/DeepSeek-Coder-V2-Instruct/raw/main/config.json"
+ },
+ "deepseek-llm-67b-base": {
+  "config": "https://huggingface.co/deepseek-ai/deepseek-llm-67b-base/raw/main/config.json"
+ },
+ "deepseek-llm-67b-chat": {
+  "config": "https://huggingface.co/deepseek-ai/deepseek-llm-67b-chat/raw/main/config.json"
+ },
+ "deepseek-llm-7b-base": {
+  "config": "https://huggingface.co/deepseek-ai/deepseek-llm-7b-base/raw/main/config.json"
+ },
+ "deepseek-llm-7b-chat": {
+  "config": "https://huggingface.co/deepseek-ai/deepseek-llm-7b-chat/raw/main/config.json"
+ },
+ "deepseek-math-7b-base": {
+  "config": "https://huggingface.co/deepseek-ai/deepseek-math-7b-base/raw/main/config.json"
+ },
+ "deepseek-math-7b-instruct": {
+  "config": "https://huggingface.co/deepseek-ai/deepseek-math-7b-instruct/raw/main/config.json"
+ },
+ "deepseek-math-7b-rl": {
+  "config": "https://huggingface.co/deepseek-ai/deepseek-math-7b-rl/raw/main/config.json"
+ },
+ "deepseek-moe-16b-base": {
+  "config": "https://huggingface.co/deepseek-ai/deepseek-moe-16b-base/raw/main/config.json"
+ },
+ "deepseek-moe-16b-chat": {
+  "config": "https://huggingface.co/deepseek-ai/deepseek-moe-16b-chat/raw/main/config.json"
+ },
+ "deepseek-ocr": {
+  "config": "https://huggingface.co/deepseek-ai/DeepSeek-OCR/raw/main/config.json"
+ },
+ "deepseek-ocr2": {
+  "config": "https://huggingface.co/deepseek-ai/DeepSeek-OCR-2/raw/main/config.json"
+ },
+ "deepseek-prover-v1-5-rl": {
+  "config": "https://huggingface.co/deepseek-ai/DeepSeek-Prover-V1.5-RL/raw/main/config.json"
+ },
+ "deepseek-prover-v1-5-sft": {
+  "config": "https://huggingface.co/deepseek-ai/DeepSeek-Prover-V1.5-SFT/raw/main/config.json"
+ },
+ "deepseek-prover-v2-671b": {
+  "config": "https://huggingface.co/deepseek-ai/DeepSeek-Prover-V2-671B/raw/main/config.json"
+ },
+ "deepseek-prover-v2-7b": {
+  "config": "https://huggingface.co/deepseek-ai/DeepSeek-Prover-V2-7B/raw/main/config.json"
+ },
+ "deepseek-r1": {
+  "config": "https://huggingface.co/deepseek-ai/DeepSeek-R1/raw/main/config.json"
+ },
+ "deepseek-r1-0528": {
+  "config": "https://huggingface.co/deepseek-ai/DeepSeek-R1-0528/raw/main/config.json"
+ },
+ "deepseek-r1-distill-llama-70b": {
+  "config": "https://huggingface.co/deepseek-ai/DeepSeek-R1-Distill-Llama-70B/raw/main/config.json"
+ },
+ "deepseek-r1-distill-llama-8b": {
+  "config": "https://huggingface.co/deepseek-ai/DeepSeek-R1-Distill-Llama-8B/raw/main/config.json"
+ },
+ "deepseek-r1-distill-qwen-1-5b": {
+  "config": "https://huggingface.co/deepseek-ai/DeepSeek-R1-Distill-Qwen-1.5B/raw/main/config.json"
+ },
+ "deepseek-r1-distill-qwen-14b": {
+  "config": "https://huggingface.co/deepseek-ai/DeepSeek-R1-Distill-Qwen-14B/raw/main/config.json"
+ },
+ "deepseek-r1-distill-qwen-32b": {
+  "config": "https://huggingface.co/deepseek-ai/DeepSeek-R1-Distill-Qwen-32B/raw/main/config.json"
+ },
+ "deepseek-r1-distill-qwen-7b": {
+  "config": "https://huggingface.co/deepseek-ai/DeepSeek-R1-Distill-Qwen-7B/raw/main/config.json"
+ },
+ "deepseek-r1-zero": {
+  "config": "https://huggingface.co/deepseek-ai/DeepSeek-R1-Zero/raw/main/config.json"
+ },
+ "deepseek-v2": {
+  "config": "https://huggingface.co/deepseek-ai/DeepSeek-V2/raw/main/config.json"
+ },
+ "deepseek-v2-5": {
+  "config": "https://huggingface.co/deepseek-ai/DeepSeek-V2.5/raw/main/config.json"
+ },
+ "deepseek-v2-5-1210": {
+  "config": "https://huggingface.co/deepseek-ai/DeepSeek-V2.5-1210/raw/main/config.json"
+ },
+ "deepseek-v2-lite": {
+  "config": "https://huggingface.co/deepseek-ai/DeepSeek-V2-Lite/raw/main/config.json"
+ },
+ "deepseek-v3": {
+  "config": "https://huggingface.co/deepseek-ai/DeepSeek-V3/raw/main/config.json"
+ },
+ "deepseek-v3-0324": {
+  "config": "https://huggingface.co/deepseek-ai/DeepSeek-V3-0324/raw/main/config.json"
+ },
+ "deepseek-v3-1": {
+  "config": "https://huggingface.co/deepseek-ai/DeepSeek-V3.1/raw/main/config.json"
+ },
+ "deepseek-v3-1-terminus": {
+  "config": "https://huggingface.co/deepseek-ai/DeepSeek-V3.1-Terminus/raw/main/config.json"
+ },
+ "deepseek-v3-2": {
+  "config": "https://huggingface.co/deepseek-ai/DeepSeek-V3.2/raw/main/config.json"
+ },
+ "deepseek-v3-2-exp": {
+  "config": "https://huggingface.co/deepseek-ai/DeepSeek-V3.2-Exp/raw/main/config.json"
+ },
+ "deepseek-v3-2-speciale": {
+  "config": "https://huggingface.co/deepseek-ai/DeepSeek-V3.2-Speciale/raw/main/config.json"
+ },
+ "deepseek-v4-1-flash": {
+  "config": "https://huggingface.co/deepseek-ai/DeepSeek-V4.1-Flash/raw/main/config.json"
+ },
+ "deepseek-v4-1-flash-1017": {
+  "config": "https://huggingface.co/deepseek-ai/DeepSeek-V4.1-Flash-1017/raw/main/config.json"
+ },
+ "deepseek-v4-1-flash-1214": {
+  "config": "https://huggingface.co/deepseek-ai/DeepSeek-V4.1-Flash-1214/raw/main/config.json"
+ },
+ "deepseek-v4-flash": {
+  "config": "https://huggingface.co/deepseek-ai/DeepSeek-V4-Flash/raw/main/config.json"
+ },
+ "deepseek-v4-flash-vision-exp": {
+  "config": "https://huggingface.co/deepseek-ai/DeepSeek-V4-Flash-Vision-Exp/raw/main/config.json"
+ },
+ "deepseek-v4-pro": {
+  "config": "https://huggingface.co/deepseek-ai/DeepSeek-V4-Pro/raw/main/config.json"
+ },
+ "deepseek-vl-1-3b": {
+  "config": "https://huggingface.co/deepseek-ai/deepseek-vl-1.3b-chat/raw/main/config.json"
+ },
+ "deepseek-vl-7b": {
+  "config": "https://huggingface.co/deepseek-ai/deepseek-vl-7b-chat/raw/main/config.json"
+ },
+ "deepseek-vl2": {
+  "config": "https://huggingface.co/deepseek-ai/deepseek-vl2/raw/main/config.json"
+ },
+ "deepseek-vl2-small": {
+  "config": "https://huggingface.co/deepseek-ai/deepseek-vl2-small/raw/main/config.json"
+ },
+ "deepseek-vl2-tiny": {
+  "config": "https://huggingface.co/deepseek-ai/deepseek-vl2-tiny/raw/main/config.json"
+ },
+ "gemini-1-0-nano": {},
+ "gemini-1-0-pro": {},
+ "gemini-1-0-ultra": {},
+ "gemini-1-5-flash": {},
+ "gemini-1-5-flash-8b-001": {},
+ "gemini-1-5-flash-8b-exp-0924": {},
+ "gemini-1-5-pro": {},
+ "gemini-1-5-pro-002": {},
+ "gemini-1-5-pro-exp-0801": {},
+ "gemini-1-5-pro-exp-0827": {},
+ "gemini-2-0-flash-001": {},
+ "gemini-2-0-flash-experimental": {},
+ "gemini-2-0-flash-lite": {
+  "code": "gemini-2.0-flash-lite",
+  "page": "https://aistudio.google.com/docs/models/gemini-2.0-flash-lite.md"
+ },
+ "gemini-2-0-flash-lite-preview-02-05": {},
+ "gemini-2-0-flash-live-001": {},
+ "gemini-2-0-flash-preview-image-generation": {},
+ "gemini-2-0-flash-thinking": {},
+ "gemini-2-0-flash-thinking-exp-01-21": {},
+ "gemini-2-0-pro-exp-02-05": {},
+ "gemini-2-5-flash": {
+  "code": "gemini-2.5-flash",
+  "page": "https://aistudio.google.com/docs/models/gemini-2.5-flash.md"
+ },
+ "gemini-2-5-flash-lite": {
+  "code": "gemini-2.5-flash-lite",
+  "page": "https://aistudio.google.com/docs/models/gemini-2.5-flash-lite.md"
+ },
+ "gemini-2-5-flash-lite-preview-06-17": {},
+ "gemini-2-5-flash-native-audio-preview-09-2025": {},
+ "gemini-2-5-flash-native-audio-preview-12-2025": {
+  "code": "gemini-2.5-flash-native-audio-preview-12-2025",
+  "page": "https://aistudio.google.com/docs/models/gemini-2.5-flash-native-audio-preview-12-2025.md"
+ },
+ "gemini-2-5-flash-preview-04-17": {},
+ "gemini-2-5-flash-preview-05-20": {},
+ "gemini-2-5-flash-preview-09-2025": {},
+ "gemini-2-5-flash-preview-native-audio-dialog": {},
+ "gemini-2-5-flash-preview-tts": {
+  "code": "gemini-2.5-flash-preview-tts",
+  "page": "https://aistudio.google.com/docs/models/gemini-2.5-flash-preview-tts.md"
+ },
+ "gemini-2-5-pro": {
+  "code": "gemini-2.5-pro",
+  "page": "https://aistudio.google.com/docs/models/gemini-2.5-pro.md"
+ },
+ "gemini-2-5-pro-exp-03-25": {},
+ "gemini-2-5-pro-preview-03-25": {},
+ "gemini-2-5-pro-preview-05-06": {},
+ "gemini-2-5-pro-preview-06-05": {},
+ "gemini-2-5-pro-preview-tts": {
+  "code": "gemini-2.5-pro-preview-tts",
+  "page": "https://aistudio.google.com/docs/models/gemini-2.5-pro-preview-tts.md"
+ },
+ "gemini-3-1-flash-image": {
+  "code": "gemini-3.1-flash-image",
+  "page": "https://aistudio.google.com/docs/models/gemini-3.1-flash-image.md"
+ },
+ "gemini-3-1-flash-image-preview": {},
+ "gemini-3-1-flash-lite": {
+  "code": "gemini-3.1-flash-lite",
+  "page": "https://aistudio.google.com/docs/models/gemini-3.1-flash-lite.md"
+ },
+ "gemini-3-1-flash-lite-image": {
+  "code": "gemini-3.1-flash-lite-image",
+  "page": "https://aistudio.google.com/docs/models/gemini-3.1-flash-lite-image.md"
+ },
+ "gemini-3-1-flash-lite-preview": {
+  "code": "gemini-3.1-flash-lite-preview",
+  "page": "https://aistudio.google.com/docs/models/gemini-3.1-flash-lite-preview.md"
+ },
+ "gemini-3-1-flash-live-preview": {
+  "code": "gemini-3.1-flash-live-preview",
+  "page": "https://aistudio.google.com/docs/models/gemini-3.1-flash-live-preview.md"
+ },
+ "gemini-3-1-pro-preview": {
+  "code": "gemini-3.1-pro-preview",
+  "page": "https://aistudio.google.com/docs/models/gemini-3.1-pro-preview.md"
+ },
+ "gemini-3-1-pro-preview-customtools": {},
+ "gemini-3-5-flash": {},
+ "gemini-3-5-flash-lite": {
+  "code": "gemini-3.5-flash-lite",
+  "page": "https://aistudio.google.com/docs/models/gemini-3.5-flash-lite.md"
+ },
+ "gemini-3-5-transcribe": {
+  "code": "gemini-3.5-transcribe",
+  "page": "https://aistudio.google.com/docs/models/gemini-3.5-transcribe.md"
+ },
+ "gemini-3-6-flash": {
+  "code": "gemini-3.6-flash",
+  "page": "https://aistudio.google.com/docs/models/gemini-3.6-flash.md"
+ },
+ "gemini-3-7-flash": {},
+ "gemini-3-8-flash": {
+  "code": "gemini-3.8-flash",
+  "page": "https://aistudio.google.com/docs/models/gemini-3.8-flash.md"
+ },
+ "gemini-3-8-flash-lite-tts": {
+  "code": "gemini-3.8-flash-lite-tts",
+  "page": "https://aistudio.google.com/docs/models/gemini-3.8-flash-lite-tts.md"
+ },
+ "gemini-3-8-flash-tts": {
+  "code": "gemini-3.8-flash-tts",
+  "page": "https://aistudio.google.com/docs/models/gemini-3.8-flash-tts.md"
+ },
+ "gemini-3-8-live": {
+  "code": "gemini-3.8-live",
+  "page": "https://aistudio.google.com/docs/models/gemini-3.8-live.md"
+ },
+ "gemini-3-flash-preview": {
+  "code": "gemini-3-flash-preview",
+  "page": "https://aistudio.google.com/docs/models/gemini-3-flash-preview.md"
+ },
+ "gemini-3-pro-image": {
+  "code": "gemini-3-pro-image",
+  "page": "https://aistudio.google.com/docs/models/gemini-3-pro-image.md"
+ },
+ "gemini-3-pro-image-preview": {},
+ "gemini-3-pro-preview": {
+  "code": "gemini-3-pro-preview",
+  "page": "https://aistudio.google.com/docs/models/gemini-3-pro-preview.md"
+ },
+ "gemini-4-argon": {},
+ "gemini-4-live": {
+  "code": "gemini-4-live",
+  "page": "https://aistudio.google.com/docs/models/gemini-4-live.md"
+ },
+ "gemini-4-live-translate": {
+  "code": "gemini-4-live-translate",
+  "page": "https://aistudio.google.com/docs/models/gemini-4-live-translate.md"
+ },
+ "gemini-carbon": {
+  "code": "gemini-4-carbon",
+  "page": "https://aistudio.google.com/docs/models/gemini-4-carbon.md"
+ },
+ "gemini-decision-1": {
+  "code": "gemini-decision-1",
+  "page": "https://aistudio.google.com/docs/models/gemini-decision-1.md"
+ },
+ "gemini-decision-2": {
+  "code": "gemini-decision-2",
+  "page": "https://aistudio.google.com/docs/models/gemini-decision-2.md"
+ },
+ "gemini-embedding-001": {
+  "code": "gemini-embedding-001",
+  "page": "https://aistudio.google.com/docs/models/gemini-embedding-001.md"
+ },
+ "gemini-embedding-2": {
+  "code": "gemini-embedding-2",
+  "page": "https://aistudio.google.com/docs/models/gemini-embedding-2.md"
+ },
+ "gemini-embedding-2-preview": {},
+ "gemini-embedding-exp-03-07": {},
+ "gemini-exp-1114": {},
+ "gemini-exp-1121": {},
+ "gemini-helium": {
+  "code": "gemini-helium",
+  "page": "https://aistudio.google.com/docs/models/gemini-helium.md"
+ },
+ "gemini-hydrogen": {
+  "code": "gemini-4-hydrogen",
+  "page": "https://aistudio.google.com/docs/models/gemini-4-hydrogen.md"
+ },
+ "gemini-live-1": {
+  "code": "gemini-live-1",
+  "page": "https://aistudio.google.com/docs/models/gemini-live-1.md"
+ },
+ "gemini-live-duplex-1": {
+  "code": "gemini-live-duplex-1",
+  "page": "https://aistudio.google.com/docs/models/gemini-live-duplex-1.md"
+ },
+ "gemini-nano-banana-2-1": {
+  "code": "gemini-nano-banana-2.1",
+  "page": "https://aistudio.google.com/docs/models/gemini-nano-banana-2.1.md"
+ },
+ "gemini-nano-banana-3": {
+  "code": "gemini-nano-banana-3",
+  "page": "https://aistudio.google.com/docs/models/gemini-nano-banana-3.md"
+ },
+ "gemini-neon": {
+  "code": "gemini-4-neon",
+  "page": "https://aistudio.google.com/docs/models/gemini-4-neon.md"
+ },
+ "gemini-omni-1-1-flash": {},
+ "gemini-omni-1-2-flash": {},
+ "gemini-omni-flash-preview": {},
+ "gemini-robotics-er-1-6-preview": {
+  "code": "gemini-robotics-er-1.6-preview",
+  "page": "https://aistudio.google.com/docs/models/gemini-robotics-er-1.6-preview.md"
+ },
+ "gemini-robotics-er-2-preview": {},
+ "gemini-transcribe-1": {
+  "code": "gemini-transcribe-1",
+  "page": "https://aistudio.google.com/docs/models/gemini-transcribe-1.md"
+ },
+ "gemini-transcribe-live-1": {
+  "code": "gemini-transcribe-live-1",
+  "page": "https://aistudio.google.com/docs/models/gemini-transcribe-live-1.md"
+ },
+ "gemma-2-27b": {},
+ "gemma-2-9b": {},
+ "gemma-2b": {},
+ "gemma-3-12b": {},
+ "gemma-3-1b": {},
+ "gemma-3-27b": {},
+ "gemma-3-27b-it": {},
+ "gemma-3-4b": {},
+ "gemma-3n-e4b-it": {},
+ "gemma-4-26b-a4b-it": {},
+ "gemma-4-31b-it": {},
+ "gemma-7b": {},
+ "genie-4": {
+  "code": "genie-4",
+  "page": "https://aistudio.google.com/docs/models/genie-4.md"
+ },
+ "glm-130b": {},
+ "glm-130b-quantized": {},
+ "glm-4": {},
+ "glm-4-1v-9b-thinking": {
+  "config": "https://huggingface.co/zai-org/GLM-4.1V-9B-Thinking/raw/main/config.json"
+ },
+ "glm-4-1v-thinking": {},
+ "glm-4-32b-0414": {
+  "config": "https://huggingface.co/zai-org/GLM-4-32B-0414/raw/main/config.json"
+ },
+ "glm-4-5": {
+  "code": "glm-4.5",
+  "config": "https://huggingface.co/zai-org/GLM-4.5/raw/main/config.json",
+  "page": "https://docs.bigmodel.cn/cn/guide/models/text/glm-4.5.md"
+ },
+ "glm-4-5v": {
+  "code": "glm-4.5v",
+  "config": "https://huggingface.co/zai-org/GLM-4.5V/raw/main/config.json",
+  "page": "https://docs.bigmodel.cn/cn/guide/models/vlm/glm-4.5v.md"
+ },
+ "glm-4-6": {
+  "code": "glm-4.6",
+  "config": "https://huggingface.co/zai-org/GLM-4.6/raw/main/config.json",
+  "page": "https://docs.bigmodel.cn/cn/guide/models/text/glm-4.6.md"
+ },
+ "glm-4-6v": {
+  "code": "glm-4.6v",
+  "config": "https://huggingface.co/zai-org/GLM-4.6V/raw/main/config.json",
+  "page": "https://docs.bigmodel.cn/cn/guide/models/vlm/glm-4.6v.md"
+ },
+ "glm-4-7": {
+  "code": "glm-4.7",
+  "config": "https://huggingface.co/zai-org/GLM-4.7/raw/main/config.json",
+  "page": "https://docs.bigmodel.cn/cn/guide/models/text/glm-4.7.md"
+ },
+ "glm-4-7-flash": {
+  "config": "https://huggingface.co/zai-org/GLM-4.7-Flash/raw/main/config.json"
+ },
+ "glm-4-9b": {
+  "config": "https://huggingface.co/zai-org/glm-4-9b/raw/main/config.json"
+ },
+ "glm-4-9b-chat": {
+  "config": "https://huggingface.co/zai-org/glm-4-9b-chat/raw/main/config.json"
+ },
+ "glm-4-all-tools": {},
+ "glm-4-plus": {},
+ "glm-4v-9b": {
+  "config": "https://huggingface.co/zai-org/glm-4v-9b/raw/main/config.json"
+ },
+ "glm-5": {
+  "code": "glm-5",
+  "config": "https://huggingface.co/zai-org/GLM-5/raw/main/config.json",
+  "page": "https://docs.bigmodel.cn/cn/guide/models/text/glm-5.md"
+ },
+ "glm-5-1": {
+  "code": "glm-5.1",
+  "config": "https://huggingface.co/zai-org/GLM-5.1/raw/main/config.json",
+  "page": "https://docs.bigmodel.cn/cn/guide/models/text/glm-5.1.md"
+ },
+ "glm-5-2": {
+  "code": "glm-5.2",
+  "config": "https://huggingface.co/zai-org/GLM-5.2/raw/main/config.json",
+  "page": "https://docs.bigmodel.cn/cn/guide/models/text/glm-5.2.md"
+ },
+ "glm-5-3": {
+  "config": "https://huggingface.co/zai-org/GLM-5.3/raw/main/config.json"
+ },
+ "glm-5-3-flash": {
+  "code": "glm-5.3-flash",
+  "config": "https://huggingface.co/zai-org/GLM-5.3-Flash/raw/main/config.json",
+  "page": "https://docs.bigmodel.cn/cn/guide/models/vlm/glm-5.3-flash.md"
+ },
+ "glm-5-4": {
+  "code": "glm-5.4",
+  "config": "https://huggingface.co/zai-org/GLM-5.4/raw/main/config.json",
+  "page": "https://docs.bigmodel.cn/cn/guide/models/glm-5.4.md"
+ },
+ "glm-5-turbo": {
+  "code": "glm-5-turbo",
+  "page": "https://docs.bigmodel.cn/cn/guide/models/text/glm-5-turbo.md"
+ },
+ "glm-5v-turbo": {
+  "code": "glm-5v-turbo",
+  "page": "https://docs.bigmodel.cn/cn/guide/models/vlm/glm-5v-turbo.md"
+ },
+ "glm-asr-2512": {},
+ "glm-image": {
+  "code": "glm-image",
+  "page": "https://docs.bigmodel.cn/cn/guide/models/image-generation/glm-image.md"
+ },
+ "glm-ocr": {
+  "code": "glm-ocr",
+  "page": "https://docs.bigmodel.cn/cn/guide/models/vlm/glm-ocr.md"
+ },
+ "glm-tts": {},
+ "glm-tts-clone": {},
+ "gpt-1": {},
+ "gpt-2": {},
+ "gpt-3": {},
+ "gpt-3-5-chatgpt": {},
+ "gpt-3-5-turbo": {
+  "code": "gpt-3.5-turbo",
+  "page": "https://developers.openai.com/api/docs/models/gpt-3.5-turbo.md"
+ },
+ "gpt-3-5-turbo-0125": {},
+ "gpt-4": {
+  "code": "gpt-4",
+  "page": "https://developers.openai.com/api/docs/models/gpt-4.md"
+ },
+ "gpt-4-1": {
+  "code": "gpt-4.1",
+  "page": "https://developers.openai.com/api/docs/models/gpt-4.1.md"
+ },
+ "gpt-4-1-mini": {
+  "code": "gpt-4.1-mini",
+  "page": "https://developers.openai.com/api/docs/models/gpt-4.1-mini.md"
+ },
+ "gpt-4-1-nano": {
+  "code": "gpt-4.1-nano",
+  "page": "https://developers.openai.com/api/docs/models/gpt-4.1-nano.md"
+ },
+ "gpt-4-5": {
+  "code": "gpt-4.5-preview",
+  "page": "https://developers.openai.com/api/docs/models/gpt-4.5-preview.md"
+ },
+ "gpt-4-turbo": {
+  "code": "gpt-4-turbo",
+  "page": "https://developers.openai.com/api/docs/models/gpt-4-turbo.md"
+ },
+ "gpt-4-turbo-preview": {
+  "code": "gpt-4-turbo-preview",
+  "page": "https://developers.openai.com/api/docs/models/gpt-4-turbo-preview.md"
+ },
+ "gpt-4-turbo-with-vision": {},
+ "gpt-4o": {
+  "code": "gpt-4o",
+  "page": "https://developers.openai.com/api/docs/models/gpt-4o.md"
+ },
+ "gpt-4o-2024-11-20": {},
+ "gpt-4o-audio-preview": {
+  "code": "gpt-4o-audio-preview",
+  "page": "https://developers.openai.com/api/docs/models/gpt-4o-audio-preview.md"
+ },
+ "gpt-4o-mini": {
+  "code": "gpt-4o-mini",
+  "page": "https://developers.openai.com/api/docs/models/gpt-4o-mini.md"
+ },
+ "gpt-4o-mini-transcribe": {
+  "code": "gpt-4o-mini-transcribe",
+  "page": "https://developers.openai.com/api/docs/models/gpt-4o-mini-transcribe.md"
+ },
+ "gpt-4o-mini-tts": {
+  "code": "gpt-4o-mini-tts",
+  "page": "https://developers.openai.com/api/docs/models/gpt-4o-mini-tts.md"
+ },
+ "gpt-4o-transcribe": {
+  "code": "gpt-4o-transcribe",
+  "page": "https://developers.openai.com/api/docs/models/gpt-4o-transcribe.md"
+ },
+ "gpt-5": {
+  "code": "gpt-5",
+  "page": "https://developers.openai.com/api/docs/models/gpt-5.md"
+ },
+ "gpt-5-1": {
+  "code": "gpt-5.1",
+  "page": "https://developers.openai.com/api/docs/models/gpt-5.1.md"
+ },
+ "gpt-5-1-codex": {
+  "code": "gpt-5.1-codex",
+  "page": "https://developers.openai.com/api/docs/models/gpt-5.1-codex.md"
+ },
+ "gpt-5-1-codex-max": {
+  "code": "gpt-5.1-codex-max",
+  "page": "https://developers.openai.com/api/docs/models/gpt-5.1-codex-max.md"
+ },
+ "gpt-5-1-codex-mini": {
+  "code": "gpt-5.1-codex-mini",
+  "page": "https://developers.openai.com/api/docs/models/gpt-5.1-codex-mini.md"
+ },
+ "gpt-5-2": {
+  "code": "gpt-5.2",
+  "page": "https://developers.openai.com/api/docs/models/gpt-5.2.md"
+ },
+ "gpt-5-2-codex": {
+  "code": "gpt-5.2-codex",
+  "page": "https://developers.openai.com/api/docs/models/gpt-5.2-codex.md"
+ },
+ "gpt-5-3-codex": {
+  "code": "gpt-5.3-codex",
+  "page": "https://developers.openai.com/api/docs/models/gpt-5.3-codex.md"
+ },
+ "gpt-5-3-codex-spark": {},
+ "gpt-5-3-instant": {},
+ "gpt-5-4": {
+  "code": "gpt-5.4",
+  "page": "https://developers.openai.com/api/docs/models/gpt-5.4.md"
+ },
+ "gpt-5-4-mini": {
+  "code": "gpt-5.4-mini",
+  "page": "https://developers.openai.com/api/docs/models/gpt-5.4-mini.md"
+ },
+ "gpt-5-4-nano": {
+  "code": "gpt-5.4-nano",
+  "page": "https://developers.openai.com/api/docs/models/gpt-5.4-nano.md"
+ },
+ "gpt-5-4-pro": {
+  "code": "gpt-5.4-pro",
+  "page": "https://developers.openai.com/api/docs/models/gpt-5.4-pro.md"
+ },
+ "gpt-5-5": {
+  "code": "gpt-5.5",
+  "page": "https://developers.openai.com/api/docs/models/gpt-5.5.md"
+ },
+ "gpt-5-5-instant": {},
+ "gpt-5-5-pro": {
+  "code": "gpt-5.5-pro",
+  "page": "https://developers.openai.com/api/docs/models/gpt-5.5-pro.md"
+ },
+ "gpt-5-6": {},
+ "gpt-5-6-luna": {
+  "code": "gpt-5.6-luna",
+  "page": "https://developers.openai.com/api/docs/models/gpt-5.6-luna.md"
+ },
+ "gpt-5-6-sol": {
+  "code": "gpt-5.6-sol",
+  "page": "https://developers.openai.com/api/docs/models/gpt-5.6-sol.md"
+ },
+ "gpt-5-6-terra": {
+  "code": "gpt-5.6-terra",
+  "page": "https://developers.openai.com/api/docs/models/gpt-5.6-terra.md"
+ },
+ "gpt-5-codex": {
+  "code": "gpt-5-codex",
+  "page": "https://developers.openai.com/api/docs/models/gpt-5-codex.md"
+ },
+ "gpt-5-mini": {
+  "code": "gpt-5-mini",
+  "page": "https://developers.openai.com/api/docs/models/gpt-5-mini.md"
+ },
+ "gpt-5-nano": {
+  "code": "gpt-5-nano",
+  "page": "https://developers.openai.com/api/docs/models/gpt-5-nano.md"
+ },
+ "gpt-5-pro": {
+  "code": "gpt-5-pro",
+  "page": "https://developers.openai.com/api/docs/models/gpt-5-pro.md"
+ },
+ "gpt-6-1-sol": {
+  "code": "gpt-6.1-sol",
+  "page": "https://developers.openai.com/api/docs/models/gpt-6.1-sol.md"
+ },
+ "gpt-6-1-terra": {
+  "code": "gpt-6.1-terra",
+  "page": "https://developers.openai.com/api/docs/models/gpt-6.1-terra.md"
+ },
+ "gpt-6-2-astra": {
+  "code": "gpt-6.2-astra",
+  "page": "https://developers.openai.com/api/docs/models/gpt-6.2-astra.md"
+ },
+ "gpt-6-2-sol": {
+  "code": "gpt-6.2-sol",
+  "page": "https://developers.openai.com/api/docs/models/gpt-6.2-sol.md"
+ },
+ "gpt-6-3-astra": {
+  "code": "gpt-6.3-astra",
+  "page": "https://developers.openai.com/api/docs/models/gpt-6.3-astra.md"
+ },
+ "gpt-6-astra": {
+  "code": "gpt-6-astra",
+  "page": "https://developers.openai.com/api/docs/models/gpt-6-astra.md"
+ },
+ "gpt-6-cyber": {
+  "code": "gpt-6-cyber",
+  "page": "https://developers.openai.com/api/docs/models/gpt-6-cyber.md"
+ },
+ "gpt-6-luna": {
+  "code": "gpt-6-luna",
+  "page": "https://developers.openai.com/api/docs/models/gpt-6-luna.md"
+ },
+ "gpt-6-rosalind": {},
+ "gpt-6-sol": {
+  "code": "gpt-6-sol",
+  "page": "https://developers.openai.com/api/docs/models/gpt-6-sol.md"
+ },
+ "gpt-audio-1-5": {
+  "code": "gpt-audio-1.5",
+  "page": "https://developers.openai.com/api/docs/models/gpt-audio-1.5.md"
+ },
+ "gpt-image-1": {
+  "code": "gpt-image-1",
+  "page": "https://developers.openai.com/api/docs/models/gpt-image-1.md"
+ },
+ "gpt-image-1-5": {
+  "code": "gpt-image-1.5",
+  "page": "https://developers.openai.com/api/docs/models/gpt-image-1.5.md"
+ },
+ "gpt-image-2": {
+  "code": "gpt-image-2",
+  "page": "https://developers.openai.com/api/docs/models/gpt-image-2.md"
+ },
+ "gpt-image-2-5-flare": {
+  "code": "gpt-image-2.5-flare",
+  "page": "https://developers.openai.com/api/docs/models/gpt-image-2.5-flare.md"
+ },
+ "gpt-image-2-5-sunburst": {
+  "code": "gpt-image-2.5-sunburst",
+  "page": "https://developers.openai.com/api/docs/models/gpt-image-2.5-sunburst.md"
+ },
+ "gpt-image-2-6-flare": {
+  "code": "gpt-image-2.6-flare",
+  "page": "https://developers.openai.com/api/docs/models/gpt-image-2.6-flare.md"
+ },
+ "gpt-image-2-6-sunburst": {
+  "code": "gpt-image-2.6-sunburst",
+  "page": "https://developers.openai.com/api/docs/models/gpt-image-2.6-sunburst.md"
+ },
+ "gpt-live-1": {
+  "code": "gpt-live-1",
+  "page": "https://developers.openai.com/api/docs/models/gpt-live-1.md"
+ },
+ "gpt-live-1-1": {
+  "code": "gpt-live-1.1",
+  "page": "https://developers.openai.com/api/docs/models/gpt-live-1.1.md"
+ },
+ "gpt-live-1-2": {
+  "code": "gpt-live-1.2",
+  "page": "https://developers.openai.com/api/docs/models/gpt-live-1.2.md"
+ },
+ "gpt-live-transcribe": {
+  "code": "gpt-live-transcribe",
+  "page": "https://developers.openai.com/api/docs/models/gpt-live-transcribe.md"
+ },
+ "gpt-oss-120b": {
+  "code": "gpt-oss-120b",
+  "config": "https://huggingface.co/openai/gpt-oss-120b/raw/main/config.json",
+  "page": "https://developers.openai.com/api/docs/models/gpt-oss-120b.md"
+ },
+ "gpt-oss-20b": {
+  "code": "gpt-oss-20b",
+  "config": "https://huggingface.co/openai/gpt-oss-20b/raw/main/config.json",
+  "page": "https://developers.openai.com/api/docs/models/gpt-oss-20b.md"
+ },
+ "gpt-realtime-1-5": {
+  "code": "gpt-realtime-1.5",
+  "page": "https://developers.openai.com/api/docs/models/gpt-realtime-1.5.md"
+ },
+ "gpt-realtime-2": {
+  "code": "gpt-realtime-2",
+  "page": "https://developers.openai.com/api/docs/models/gpt-realtime-2.md"
+ },
+ "gpt-realtime-2-1": {
+  "code": "gpt-realtime-2.1",
+  "page": "https://developers.openai.com/api/docs/models/gpt-realtime-2.1.md"
+ },
+ "gpt-realtime-2-1-mini": {
+  "code": "gpt-realtime-2.1-mini",
+  "page": "https://developers.openai.com/api/docs/models/gpt-realtime-2.1-mini.md"
+ },
+ "gpt-realtime-translate": {
+  "code": "gpt-realtime-translate",
+  "page": "https://developers.openai.com/api/docs/models/gpt-realtime-translate.md"
+ },
+ "gpt-realtime-whisper": {
+  "code": "gpt-realtime-whisper",
+  "page": "https://developers.openai.com/api/docs/models/gpt-realtime-whisper.md"
+ },
+ "gpt-transcribe": {
+  "code": "gpt-transcribe",
+  "page": "https://developers.openai.com/api/docs/models/gpt-transcribe.md"
+ },
+ "imagen-3-0-generate-002": {},
+ "imagen-4-fast": {},
+ "imagen-4-standard": {},
+ "imagen-4-standard-preview": {},
+ "imagen-4-ultra": {},
+ "imagen-4-ultra-preview": {},
+ "janus-1-3b": {
+  "config": "https://huggingface.co/deepseek-ai/Janus-1.3B/raw/main/config.json"
+ },
+ "janusflow": {
+  "config": "https://huggingface.co/deepseek-ai/JanusFlow-1.3B/raw/main/config.json"
+ },
+ "kimi-audio": {
+  "config": "https://huggingface.co/moonshotai/Kimi-Audio-7B-Instruct/raw/main/config.json"
+ },
+ "kimi-dev": {
+  "config": "https://huggingface.co/moonshotai/Kimi-Dev-72B/raw/main/config.json"
+ },
+ "kimi-k2": {
+  "config": "https://huggingface.co/moonshotai/Kimi-K2-Instruct/raw/main/config.json"
+ },
+ "kimi-k2-5": {
+  "config": "https://huggingface.co/moonshotai/Kimi-K2.5/raw/main/config.json"
+ },
+ "kimi-k2-6": {
+  "config": "https://huggingface.co/moonshotai/Kimi-K2.6/raw/main/config.json"
+ },
+ "kimi-k2-7-code": {
+  "config": "https://huggingface.co/moonshotai/Kimi-K2.7-Code/raw/main/config.json"
+ },
+ "kimi-k2-instruct-0905": {
+  "config": "https://huggingface.co/moonshotai/Kimi-K2-Instruct-0905/raw/main/config.json"
+ },
+ "kimi-k2-thinking": {
+  "config": "https://huggingface.co/moonshotai/Kimi-K2-Thinking/raw/main/config.json"
+ },
+ "kimi-k3": {
+  "config": "https://huggingface.co/moonshotai/Kimi-K3/raw/main/config.json"
+ },
+ "kimi-k3-1-pro": {
+  "config": "https://huggingface.co/moonshotai/Kimi-K3.1-Pro/raw/main/config.json"
+ },
+ "kimi-linear-48b-a3b-base": {},
+ "kimi-linear-48b-a3b-instruct": {},
+ "kimi-vl": {
+  "config": "https://huggingface.co/moonshotai/Kimi-VL-A3B-Instruct/raw/main/config.json"
+ },
+ "kimi-vl-a3b-thinking-2506": {
+  "config": "https://huggingface.co/moonshotai/Kimi-VL-A3B-Thinking-2506/raw/main/config.json"
+ },
+ "lyria-3-5": {
+  "code": "lyria-3.5",
+  "page": "https://aistudio.google.com/docs/models/lyria-3.5.md"
+ },
+ "lyria-3-clip-preview": {
+  "code": "lyria-3-clip-preview",
+  "page": "https://aistudio.google.com/docs/models/lyria-3-clip-preview.md"
+ },
+ "lyria-3-pro-preview": {
+  "code": "lyria-3-pro-preview",
+  "page": "https://aistudio.google.com/docs/models/lyria-3-pro-preview.md"
+ },
+ "lyria-4": {
+  "code": "lyria-4",
+  "page": "https://aistudio.google.com/docs/models/lyria-4.md"
+ },
+ "lyria-realtime-exp": {
+  "code": "lyria-realtime-exp",
+  "page": "https://aistudio.google.com/docs/models/lyria-realtime-exp.md"
+ },
+ "mimo": {
+  "config": "https://huggingface.co/XiaomiMiMo/MiMo-7B-Base/raw/main/config.json"
+ },
+ "mimo-audio": {
+  "config": "https://huggingface.co/XiaomiMiMo/MiMo-Audio-7B-Instruct/raw/main/config.json"
+ },
+ "mimo-v2-5": {
+  "config": "https://huggingface.co/XiaomiMiMo/MiMo-V2.5/raw/main/config.json"
+ },
+ "mimo-v2-5-asr": {
+  "config": "https://huggingface.co/XiaomiMiMo/MiMo-V2.5-ASR/raw/main/config.json"
+ },
+ "mimo-v2-5-pro": {
+  "config": "https://huggingface.co/XiaomiMiMo/MiMo-V2.5-Pro/raw/main/config.json"
+ },
+ "mimo-v2-flash": {
+  "config": "https://huggingface.co/XiaomiMiMo/MiMo-V2-Flash/raw/main/config.json"
+ },
+ "mimo-vl": {
+  "config": "https://huggingface.co/XiaomiMiMo/MiMo-VL-7B-RL/raw/main/config.json"
+ },
+ "minimax-h3": {},
+ "minimax-h3-image": {},
+ "minimax-m1": {
+  "config": "https://huggingface.co/MiniMaxAI/MiniMax-M1-80k/raw/main/config.json"
+ },
+ "minimax-m2": {
+  "config": "https://huggingface.co/MiniMaxAI/MiniMax-M2/raw/main/config.json"
+ },
+ "minimax-m2-1": {
+  "config": "https://huggingface.co/MiniMaxAI/MiniMax-M2.1/raw/main/config.json"
+ },
+ "minimax-m2-5": {
+  "config": "https://huggingface.co/MiniMaxAI/MiniMax-M2.5/raw/main/config.json"
+ },
+ "minimax-m2-7": {
+  "config": "https://huggingface.co/MiniMaxAI/MiniMax-M2.7/raw/main/config.json"
+ },
+ "minimax-m3": {
+  "config": "https://huggingface.co/MiniMaxAI/MiniMax-M3/raw/main/config.json"
+ },
+ "minimax-m3-1-flash": {
+  "config": "https://huggingface.co/MiniMaxAI/MiniMax-M3.1-Flash/raw/main/config.json"
+ },
+ "minimax-text-01": {
+  "config": "https://huggingface.co/MiniMaxAI/MiniMax-Text-01/raw/main/config.json"
+ },
+ "minimax-vl-01": {
+  "config": "https://huggingface.co/MiniMaxAI/MiniMax-VL-01/raw/main/config.json"
+ },
+ "o1": {
+  "code": "o1",
+  "page": "https://developers.openai.com/api/docs/models/o1.md"
+ },
+ "o1-mini": {
+  "code": "o1-mini",
+  "page": "https://developers.openai.com/api/docs/models/o1-mini.md"
+ },
+ "o1-preview": {
+  "code": "o1-preview",
+  "page": "https://developers.openai.com/api/docs/models/o1-preview.md"
+ },
+ "o1-pro": {
+  "code": "o1-pro",
+  "page": "https://developers.openai.com/api/docs/models/o1-pro.md"
+ },
+ "o3": {
+  "code": "o3",
+  "page": "https://developers.openai.com/api/docs/models/o3.md"
+ },
+ "o3-deep-research": {
+  "code": "o3-deep-research",
+  "page": "https://developers.openai.com/api/docs/models/o3-deep-research.md"
+ },
+ "o3-mini": {
+  "code": "o3-mini",
+  "page": "https://developers.openai.com/api/docs/models/o3-mini.md"
+ },
+ "o3-pro": {
+  "code": "o3-pro",
+  "page": "https://developers.openai.com/api/docs/models/o3-pro.md"
+ },
+ "o4-mini": {
+  "code": "o4-mini",
+  "page": "https://developers.openai.com/api/docs/models/o4-mini.md"
+ },
+ "o4-mini-deep-research": {
+  "code": "o4-mini-deep-research",
+  "page": "https://developers.openai.com/api/docs/models/o4-mini-deep-research.md"
+ },
+ "openai-codex": {},
+ "qvq-72b-preview": {
+  "config": "https://huggingface.co/Qwen/QVQ-72B-Preview/raw/main/config.json"
+ },
+ "qwen-1-8b": {
+  "config": "https://huggingface.co/Qwen/Qwen-1_8B/raw/main/config.json"
+ },
+ "qwen-14b": {
+  "config": "https://huggingface.co/Qwen/Qwen-14B/raw/main/config.json"
+ },
+ "qwen-14b-chat": {
+  "config": "https://huggingface.co/Qwen/Qwen-14B-Chat/raw/main/config.json"
+ },
+ "qwen-14b-chat-int8": {
+  "config": "https://huggingface.co/Qwen/Qwen-14B-Chat-Int8/raw/main/config.json"
+ },
+ "qwen-72b": {
+  "config": "https://huggingface.co/Qwen/Qwen-72B/raw/main/config.json"
+ },
+ "qwen-72b-chat": {
+  "config": "https://huggingface.co/Qwen/Qwen-72B-Chat/raw/main/config.json"
+ },
+ "qwen-7b": {
+  "config": "https://huggingface.co/Qwen/Qwen-7B/raw/main/config.json"
+ },
+ "qwen-7b-chat": {
+  "config": "https://huggingface.co/Qwen/Qwen-7B-Chat/raw/main/config.json"
+ },
+ "qwen-7b-chat-int4": {
+  "config": "https://huggingface.co/Qwen/Qwen-7B-Chat-Int4/raw/main/config.json"
+ },
+ "qwen-7b-chat-int8": {
+  "config": "https://huggingface.co/Qwen/Qwen-7B-Chat-Int8/raw/main/config.json"
+ },
+ "qwen-audio": {
+  "config": "https://huggingface.co/Qwen/Qwen-Audio/raw/main/config.json"
+ },
+ "qwen-audio-chat": {
+  "config": "https://huggingface.co/Qwen/Qwen-Audio-Chat/raw/main/config.json"
+ },
+ "qwen-image": {},
+ "qwen-image-2-1-turbo": {},
+ "qwen-image-edit": {},
+ "qwen1-5-110b": {
+  "config": "https://huggingface.co/Qwen/Qwen1.5-110B/raw/main/config.json"
+ },
+ "qwen1-5-32b": {
+  "config": "https://huggingface.co/Qwen/Qwen1.5-32B/raw/main/config.json"
+ },
+ "qwen1-5-moe-a2-7b": {
+  "config": "https://huggingface.co/Qwen/Qwen1.5-MoE-A2.7B/raw/main/config.json"
+ },
+ "qwen2-5-omni-7b": {},
+ "qwen2-5-vl-32b": {
+  "config": "https://huggingface.co/Qwen/Qwen2.5-VL-32B-Instruct/raw/main/config.json"
+ },
+ "qwen3-0-6b": {
+  "config": "https://huggingface.co/Qwen/Qwen3-0.6B/raw/main/config.json"
+ },
+ "qwen3-1-7b": {
+  "config": "https://huggingface.co/Qwen/Qwen3-1.7B/raw/main/config.json"
+ },
+ "qwen3-14b": {
+  "config": "https://huggingface.co/Qwen/Qwen3-14B/raw/main/config.json"
+ },
+ "qwen3-235b-a22b": {
+  "config": "https://huggingface.co/Qwen/Qwen3-235B-A22B/raw/main/config.json"
+ },
+ "qwen3-235b-a22b-instruct-2507": {
+  "config": "https://huggingface.co/Qwen/Qwen3-235B-A22B-Instruct-2507/raw/main/config.json"
+ },
+ "qwen3-235b-a22b-thinking-2507": {
+  "config": "https://huggingface.co/Qwen/Qwen3-235B-A22B-Thinking-2507/raw/main/config.json"
+ },
+ "qwen3-30b-a3b": {
+  "config": "https://huggingface.co/Qwen/Qwen3-30B-A3B/raw/main/config.json"
+ },
+ "qwen3-30b-a3b-instruct-2507": {
+  "config": "https://huggingface.co/Qwen/Qwen3-30B-A3B-Instruct-2507/raw/main/config.json"
+ },
+ "qwen3-30b-a3b-thinking-2507": {
+  "config": "https://huggingface.co/Qwen/Qwen3-30B-A3B-Thinking-2507/raw/main/config.json"
+ },
+ "qwen3-32b": {
+  "config": "https://huggingface.co/Qwen/Qwen3-32B/raw/main/config.json"
+ },
+ "qwen3-4b": {
+  "config": "https://huggingface.co/Qwen/Qwen3-4B/raw/main/config.json"
+ },
+ "qwen3-4b-instruct-2507": {
+  "config": "https://huggingface.co/Qwen/Qwen3-4B-Instruct-2507/raw/main/config.json"
+ },
+ "qwen3-4b-thinking-2507": {
+  "config": "https://huggingface.co/Qwen/Qwen3-4B-Thinking-2507/raw/main/config.json"
+ },
+ "qwen3-5-0-8b": {
+  "config": "https://huggingface.co/Qwen/Qwen3.5-0.8B/raw/main/config.json"
+ },
+ "qwen3-5-122b-a10b": {
+  "config": "https://huggingface.co/Qwen/Qwen3.5-122B-A10B/raw/main/config.json"
+ },
+ "qwen3-5-27b": {
+  "config": "https://huggingface.co/Qwen/Qwen3.5-27B/raw/main/config.json"
+ },
+ "qwen3-5-2b": {
+  "config": "https://huggingface.co/Qwen/Qwen3.5-2B/raw/main/config.json"
+ },
+ "qwen3-5-35b-a3b": {
+  "config": "https://huggingface.co/Qwen/Qwen3.5-35B-A3B/raw/main/config.json"
+ },
+ "qwen3-5-397b-a17b": {
+  "config": "https://huggingface.co/Qwen/Qwen3.5-397B-A17B/raw/main/config.json"
+ },
+ "qwen3-5-4b": {
+  "config": "https://huggingface.co/Qwen/Qwen3.5-4B/raw/main/config.json"
+ },
+ "qwen3-5-9b": {
+  "config": "https://huggingface.co/Qwen/Qwen3.5-9B/raw/main/config.json"
+ },
+ "qwen3-6-27b": {
+  "config": "https://huggingface.co/Qwen/Qwen3.6-27B/raw/main/config.json"
+ },
+ "qwen3-6-35b-a3b": {
+  "config": "https://huggingface.co/Qwen/Qwen3.6-35B-A3B/raw/main/config.json"
+ },
+ "qwen3-8-2-4t-a95b": {
+  "config": "https://huggingface.co/Qwen/Qwen3.8-2.4T-A95B/raw/main/config.json"
+ },
+ "qwen3-8-27b": {
+  "config": "https://huggingface.co/Qwen/Qwen3.8-27B/raw/main/config.json"
+ },
+ "qwen3-8b": {
+  "config": "https://huggingface.co/Qwen/Qwen3-8B/raw/main/config.json"
+ },
+ "qwen3-coder-30b-a3b-instruct": {
+  "config": "https://huggingface.co/Qwen/Qwen3-Coder-30B-A3B-Instruct/raw/main/config.json"
+ },
+ "qwen3-coder-480b-a35b-instruct": {
+  "config": "https://huggingface.co/Qwen/Qwen3-Coder-480B-A35B-Instruct/raw/main/config.json"
+ },
+ "qwen3-coder-next": {
+  "config": "https://huggingface.co/Qwen/Qwen3-Coder-Next/raw/main/config.json"
+ },
+ "qwen3-next-80b-a3b-instruct": {
+  "config": "https://huggingface.co/Qwen/Qwen3-Next-80B-A3B-Instruct/raw/main/config.json"
+ },
+ "qwen3-next-80b-a3b-thinking": {
+  "config": "https://huggingface.co/Qwen/Qwen3-Next-80B-A3B-Thinking/raw/main/config.json"
+ },
+ "qwen3-omni-30b-a3b-captioner": {},
+ "qwen3-vl-235b-a22b-instruct": {
+  "config": "https://huggingface.co/Qwen/Qwen3-VL-235B-A22B-Instruct/raw/main/config.json"
+ },
+ "qwen3-vl-235b-a22b-thinking": {
+  "config": "https://huggingface.co/Qwen/Qwen3-VL-235B-A22B-Thinking/raw/main/config.json"
+ },
+ "qwen3-vl-30b-a3b-instruct": {
+  "config": "https://huggingface.co/Qwen/Qwen3-VL-30B-A3B-Instruct/raw/main/config.json"
+ },
+ "qwen3-vl-30b-a3b-thinking": {
+  "config": "https://huggingface.co/Qwen/Qwen3-VL-30B-A3B-Thinking/raw/main/config.json"
+ },
+ "qwen3-vl-32b-instruct": {
+  "config": "https://huggingface.co/Qwen/Qwen3-VL-32B-Instruct/raw/main/config.json"
+ },
+ "qwen3-vl-32b-thinking": {
+  "config": "https://huggingface.co/Qwen/Qwen3-VL-32B-Thinking/raw/main/config.json"
+ },
+ "qwen3-vl-8b-instruct": {
+  "config": "https://huggingface.co/Qwen/Qwen3-VL-8B-Instruct/raw/main/config.json"
+ },
+ "qwen3-vl-8b-thinking": {
+  "config": "https://huggingface.co/Qwen/Qwen3-VL-8B-Thinking/raw/main/config.json"
+ },
+ "qwen4-35b-a3b": {
+  "config": "https://huggingface.co/Qwen/Qwen4-35B-A3B/raw/main/config.json"
+ },
+ "qwq-32b": {
+  "config": "https://huggingface.co/Qwen/QwQ-32B/raw/main/config.json"
+ },
+ "qwq-32b-preview": {
+  "config": "https://huggingface.co/Qwen/QwQ-32B-Preview/raw/main/config.json"
+ },
+ "sora": {},
+ "sora-2": {
+  "code": "sora-2",
+  "page": "https://developers.openai.com/api/docs/models/sora-2.md"
+ },
+ "text-embedding-3-large": {
+  "code": "text-embedding-3-large",
+  "page": "https://developers.openai.com/api/docs/models/text-embedding-3-large.md"
+ },
+ "text-embedding-3-small": {
+  "code": "text-embedding-3-small",
+  "page": "https://developers.openai.com/api/docs/models/text-embedding-3-small.md"
+ },
+ "text-embedding-ada-002": {
+  "code": "text-embedding-ada-002",
+  "page": "https://developers.openai.com/api/docs/models/text-embedding-ada-002.md"
+ },
+ "veo-2-0-generate-001": {},
+ "veo-3": {},
+ "veo-3-0-generate-preview": {},
+ "veo-3-1-fast-preview": {},
+ "veo-3-1-lite-generate-preview": {},
+ "veo-3-1-preview": {},
+ "veo-3-fast": {},
+ "veo-3-fast-preview": {},
+ "visualglm-6b": {
+  "config": "https://huggingface.co/zai-org/visualglm-6b/raw/main/config.json"
+ },
+ "webglm": {
+  "config": "https://huggingface.co/zai-org/WebGLM/raw/main/config.json"
+ },
+ "whisper": {
+  "code": "whisper-1",
+  "page": "https://developers.openai.com/api/docs/models/whisper-1.md"
+ }
+}

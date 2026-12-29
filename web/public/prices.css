@@ -1,0 +1,40 @@
+/* Same currency, rate and ordering controls on both tables. */
+.fx-strip,.fx-toggle,.fx-rate,.fx-rate>span,.fx-strip button{display:flex;align-items:center}
+.fx-strip{gap:15px;min-height:55px;padding:9px 15px;font-size:12px;line-height:1.45;color:var(--sub);border-bottom:1px solid var(--border)}
+.fx-toggle{flex:none;padding:3px;background:var(--soft);border:1px solid var(--border);border-radius:9px}
+.fx-toggle button{font-size:12px;font-weight:550;color:var(--sub);border-radius:6px;padding:5px 12px;gap:5px;white-space:nowrap;line-height:1.45}
+.fx-toggle button span{font-weight:650}
+.fx-toggle button:enabled:hover,.fx-rate:hover{color:var(--blue)}
+.fx-toggle button[aria-pressed=true]{background:var(--panel);box-shadow:0 1px 4px #1b386a24;color:var(--blue)}
+.fx-toggle button:disabled{opacity:.5;cursor:default}
+.fx-rate{gap:10px;flex-wrap:wrap;row-gap:1px;font-variant-numeric:tabular-nums}
+.fx-rate span{white-space:nowrap;gap:3px}
+.fx-rate span:last-child,.fx-note{color:var(--quiet)}
+.fx-rate .icon{width:12px;height:12px}
+.fx-note{margin-left:auto}
+.fx-strip .ml-order{min-height:28px;flex:none}
+.fx-strip .ml-order .icon{width:15px;height:15px}
+.fx-rows b,.ml-quote{font-variant-numeric:tabular-nums}
+.fx-rows small{font-size:11.5px;font-weight:400;color:var(--sub);white-space:nowrap}
+.fx-original{display:block}
+.fx-detail{background:var(--soft);border:1px solid var(--border);margin:12px 0 14px;border-radius:10px;padding:12px 15px}
+.fx-detail p{font-size:12px;color:var(--sub);line-height:1.5;margin-top:8px}
+.fx-table-title{font-size:13px;font-weight:600;margin:14px 0 7px}
+@media(max-width:900px){
+ .fx-note{display:none}
+ .fx-strip .ml-order{margin-left:auto}
+ .fx-strip{gap:10px}
+}
+@media(max-width:700px){
+ .fx-strip{padding:8px 10px;font-size:11px;gap:6px 8px;flex-wrap:wrap}
+ .fx-toggle button{padding:5px 8px;gap:4px}
+ .fx-rate{order:1;flex-basis:100%;justify-content:space-between}
+ .fx-detail .fx-rows>div{display:flex}
+ .fx-detail .fx-rows b{text-align:right}
+ .fx-strip .ml-order .icon:first-child{display:none}
+}
+@media(max-width:360px){
+ .fx-strip{padding-inline:7px}
+ .fx-toggle button{padding-inline:5px}
+ .fx-rate{gap:1px 5px;font-size:10.5px}
+}

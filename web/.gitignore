@@ -1,0 +1,8 @@
+node_modules/
+__pycache__/
+*.sqlite3-*
+*.log
+.inspect/
+.spec-cache/
+backups/
+*.tmp

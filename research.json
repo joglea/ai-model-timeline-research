@@ -1,0 +1,990 @@
+{
+  "question": "AI 模型发布时间线｜收录范围与展示建议",
+  "scope": "2026-12-28 调研 · 面向中文 AI 用户和开发者，兼顾内容创作者。收录顺序是产品建议，样本用于验证展示逻辑。",
+  "decisions": [
+    {
+      "title": "哪些厂商值得持续跟踪",
+      "inference": "中文用户对国内助手的熟悉度、开发者的模型使用情况和历史代表性共同支持首批 12 家。",
+      "facts": [
+        "F1",
+        "F2",
+        "F9",
+        "F10"
+      ],
+      "action": "先覆盖通用、推理和编程，开放筛选图像、视频、声音。按研发方分组，应用名和旧品牌也能搜到模型。",
+      "reverse": "若实际搜索集中在可灵、Seedance 等创作系列，优先扩展创作类厂商。"
+    },
+    {
+      "title": "日期应该怎么排",
+      "inference": "把首发日和首次可用日做成可切换的视图，能避免产品、API、权重和平台时间互相覆盖。",
+      "facts": [
+        "F3",
+        "F4",
+        "F5",
+        "F6",
+        "F7",
+        "F8"
+      ],
+      "action": "按官方首次明确发布该型号的日期排序。可切换到首次公开可用、API 或开放权重。只出现预告的型号单列。",
+      "reverse": "若主要受众是接入模型的开发者，可将 API 视图设为默认，始终保留其他日期。"
+    },
+    {
+      "title": "哪些信息值得长期维护",
+      "inference": "变更内容、渠道、可用范围和来源能帮助读者判断是否值得试用。价格、基准分数与版本强相关。",
+      "facts": [
+        "F9",
+        "F11",
+        "F12",
+        "F13"
+      ],
+      "action": "先维护变化摘要和官方证据，再加带时间和单位的价格、可复核的分项测试。",
+      "reverse": "若无法定期更新价格，保留首发价和官方链接，隐藏现价。"
+    }
+  ],
+  "sources": [
+    {
+      "id": "S1",
+      "publisher": "QuestMobile",
+      "title": "2026 年一季度 AI 应用洞察，3 月 AI 原生 App 月活",
+      "date": "2026-12-28",
+      "location": "https://www.questmobile.cn/research/report/2046482337382842370/"
+    },
+    {
+      "id": "S2",
+      "publisher": "OpenRouter",
+      "title": "State of AI 2026，第 IV 节及统计范围",
+      "date": "2026-12-28",
+      "location": "https://openrouter.ai/state-of-ai/2026"
+    },
+    {
+      "id": "S3",
+      "publisher": "AGI Tracker",
+      "title": "AI Model Release Timeline，日期与首发定价口径",
+      "date": "2026-12-28",
+      "location": "https://agitracker.io/data/ai-model-release-timeline/"
+    },
+    {
+      "id": "S4",
+      "publisher": "皮皮 AI 评测榜",
+      "title": "模型发布时间线，按季度筛选与日期精度",
+      "date": "2026-12-28",
+      "location": "https://ai.ppv9.com/timeline/"
+    },
+    {
+      "id": "S5",
+      "publisher": "OpenAI",
+      "title": "Introducing GPT-5.5，4 月 23 日正文与 24 日更新",
+      "date": "2026-12-28",
+      "location": "https://openai.com/index/introducing-gpt-5-5/"
+    },
+    {
+      "id": "S6",
+      "publisher": "OpenAI",
+      "title": "GPT-5.5 模型页，规格、快照与别名",
+      "date": "2026-12-28",
+      "location": "https://developers.openai.com/api/docs/models/gpt-5.5"
+    },
+    {
+      "id": "S7",
+      "publisher": "OpenAI",
+      "title": "OpenAI API 更新日志，模型发布与接口变化",
+      "date": "2026-12-28",
+      "location": "https://developers.openai.com/api/docs/changelog/"
+    },
+    {
+      "id": "S8",
+      "publisher": "Anthropic",
+      "title": "Claude Platform 发布记录，2026 年 12 月 21 日",
+      "date": "2026-12-28",
+      "location": "https://platform.claude.com/docs/en/release-notes/overview"
+    },
+    {
+      "id": "S9",
+      "publisher": "Google",
+      "title": "Gemini API 发布记录，2026 年 12 月 15、16、18 日",
+      "date": "2026-12-28",
+      "location": "https://aistudio.google.com/docs/changelog"
+    },
+    {
+      "id": "S10",
+      "publisher": "SpaceXSI",
+      "title": "Grok API 发布记录，9 月 21 日与长上下文计价",
+      "date": "2026-12-28",
+      "location": "https://docs.grok.com/developers/release-notes"
+    },
+    {
+      "id": "S11",
+      "publisher": "SpaceXSI",
+      "title": "Introducing Grok 4.7，2026 年 9 月 21 日",
+      "date": "2026-12-28",
+      "location": "https://spacexsi.com/news/grok-4-7"
+    },
+    {
+      "id": "S12",
+      "publisher": "Meta",
+      "title": "Llama 4 发布，已提供下载与仍在训练的版本",
+      "date": "2026-12-28",
+      "location": "https://ai.meta.com/blog/llama-4-multimodal-intelligence/"
+    },
+    {
+      "id": "S13",
+      "publisher": "Meta",
+      "title": "Muse Spark 发布，App 与限量预览的 API",
+      "date": "2026-12-28",
+      "location": "https://ai.meta.com/blog/introducing-muse-spark-msl/"
+    },
+    {
+      "id": "S14",
+      "publisher": "DeepSeek",
+      "title": "更新日志，2026 年 4 月 24 日、8 月 13 日与 12 月 14 日",
+      "date": "2026-12-28",
+      "location": "https://api-docs.deepseek.com/zh-cn/updates/"
+    },
+    {
+      "id": "S15",
+      "publisher": "DeepSeek",
+      "title": "DeepSeek-V4 预览版发布，2026 年 4 月 24 日",
+      "date": "2026-12-28",
+      "location": "https://api-docs.deepseek.com/zh-cn/news/news260424/"
+    },
+    {
+      "id": "S16",
+      "publisher": "阿里千问",
+      "title": "Qwen 官方代码库，README 中的 News 发布记录",
+      "date": "2026-12-28",
+      "location": "https://github.com/QwenLM/Qwen3.8/blob/main/README.md"
+    },
+    {
+      "id": "S17",
+      "publisher": "阿里云",
+      "title": "百炼模型上架与更新，华北 2（北京），2026 年 12 月",
+      "date": "2026-12-28",
+      "location": "https://help.aliyun.com/zh/model-studio/newly-released-models"
+    },
+    {
+      "id": "S18",
+      "publisher": "字节跳动 Seed",
+      "title": "Seed2.0 正式发布，2026 年 2 月 14 日",
+      "date": "2026-12-28",
+      "location": "https://seed.bytedance.com/zh/blog/seed2-0-%E6%AD%A3%E5%BC%8F%E5%8F%91%E5%B8%83"
+    },
+    {
+      "id": "S19",
+      "publisher": "火山引擎",
+      "title": "方舟模型发布公告，提供方、模型 ID、版本说明",
+      "date": "2026-12-28",
+      "location": "https://docs.volcengine.com/docs/ark/model-release-announcement?lang=zh"
+    },
+    {
+      "id": "S20",
+      "publisher": "智谱",
+      "title": "模型与产品发布记录，2026 年 11 月 23 日及 12 月 2 日",
+      "date": "2026-12-28",
+      "location": "https://docs.bigmodel.cn/cn/update/new-releases"
+    },
+    {
+      "id": "S21",
+      "publisher": "月之暗面",
+      "title": "Kimi K3 中文发布公告，2026 年 7 月 17 日",
+      "date": "2026-12-28",
+      "location": "https://www.kimi.com/news/kimi-k3"
+    },
+    {
+      "id": "S22",
+      "publisher": "月之暗面",
+      "title": "Kimi K3 开放日，2026 年 7 月 27 日",
+      "date": "2026-12-28",
+      "location": "https://www.kimi.com/news/kimi-k3-open-source"
+    },
+    {
+      "id": "S23",
+      "publisher": "月之暗面",
+      "title": "Kimi 开放平台发布记录，按月记录上线和下线",
+      "date": "2026-12-28",
+      "location": "https://platform.kimi.com/docs/changelog"
+    },
+    {
+      "id": "S24",
+      "publisher": "MiniMax",
+      "title": "模型发布，语言、图像、视频、语音和音乐",
+      "date": "2026-12-28",
+      "location": "https://platform.minimax.cn/docs/release-notes/models"
+    },
+    {
+      "id": "S25",
+      "publisher": "小米",
+      "title": "Introducing MiMo-V2-Flash，2025 年 12 月 16 日",
+      "date": "2026-12-28",
+      "location": "https://mimo.xiaomi.com/blog"
+    },
+    {
+      "id": "S26",
+      "publisher": "腾讯云",
+      "title": "TokenHub 产品动态，Hy 模型与名称变更",
+      "date": "2026-12-28",
+      "location": "https://cloud.tencent.com/document/product/1823/130675"
+    },
+    {
+      "id": "S27",
+      "publisher": "百度智能云",
+      "title": "文心 5.0 上线百度千帆，正文首段及网页时间",
+      "date": "2026-12-28",
+      "location": "https://cloud.baidu.com/news/news_eacd5e1a-b6ad-4874-b920-15390d26e656"
+    },
+    {
+      "id": "S28",
+      "publisher": "Mistral AI",
+      "title": "平台发布说明，Mistral Large 4 公开预览",
+      "date": "2026-12-28",
+      "location": "https://docs.mistral.ai/resources/release-notes"
+    },
+    {
+      "id": "S29",
+      "publisher": "NVIDIA",
+      "title": "Nemotron 3 Ultra，模型架构与资料",
+      "date": "2026-12-28",
+      "location": "https://research.nvidia.com/labs/nemotron/Nemotron-3-Ultra/"
+    },
+    {
+      "id": "S30",
+      "publisher": "Midjourney",
+      "title": "Version，版本切换及 V9 成为默认版本的日期",
+      "date": "2026-12-28",
+      "location": "https://docs.midjourney.com/hc/en-us/articles/32199405667853-Version"
+    },
+    {
+      "id": "S31",
+      "publisher": "Black Forest Labs",
+      "title": "官方博客，FLUX 图像及视频系列",
+      "date": "2026-12-28",
+      "location": "https://bfl.ai/blog"
+    },
+    {
+      "id": "S32",
+      "publisher": "快手",
+      "title": "可灵 3.0 系列模型上线，图片和视频版本",
+      "date": "2026-12-28",
+      "location": "https://ir.kuaishou.com/zh-hans/news-releases/news-release-details/keling30xiliemoxingquanmianshangxian"
+    },
+    {
+      "id": "S33",
+      "publisher": "Runway",
+      "title": "研究目录，Gen 视频生成及 Aleph 编辑",
+      "date": "2026-12-28",
+      "location": "https://runway.com/research"
+    },
+    {
+      "id": "S34",
+      "publisher": "ElevenLabs",
+      "title": "开发者更新，Voice Design v4 开放 API",
+      "date": "2026-12-28",
+      "location": "https://elevenlabs.io/docs/changelog"
+    },
+    {
+      "id": "S35",
+      "publisher": "Suno",
+      "title": "Introducing v6，音乐模型发布",
+      "date": "2026-12-28",
+      "location": "https://suno.com/blog/introducing-v6"
+    }
+  ],
+  "facts": [
+    {
+      "id": "F1",
+      "text": "2026 年 3 月，豆包、千问、DeepSeek 位列 QuestMobile 中国 AI 原生 App 月活前三",
+      "sources": [
+        "S1"
+      ],
+      "limit": "应用触达可帮助选品牌，不能推出模型份额或 12 月排名"
+    },
+    {
+      "id": "F2",
+      "text": "OpenRouter 2025 年 12 月至 2026 年 11 月报告显示，按开放权重模型的 token 用量排序，前十家研发机构有七家来自中国。报告覆盖 DeepSeek、智谱、Kimi、MiniMax、小米、阿里，并单列 Anthropic、OpenAI、Google 与 xAI 的支出对比",
+      "sources": [
+        "S2"
+      ],
+      "limit": "单一聚合平台的请求结构受客户与路由影响，不能外推全市场"
+    },
+    {
+      "id": "F3",
+      "text": "AGI Tracker 按首次公开可用日收录，支持首发价格和数据下载。皮皮 AI 评测榜按季度组织，保留部分仅到月的日期",
+      "sources": [
+        "S3",
+        "S4"
+      ],
+      "limit": "样本仅用于比较页面设计，未实测用户偏好"
+    },
+    {
+      "id": "F4",
+      "text": "GPT-5.5 从 2026 年 4 月 23 日起在指定计划分批开放，API 于 24 日开放。固定快照名含 23 日",
+      "sources": [
+        "S5",
+        "S6"
+      ],
+      "limit": "快照后缀不能充当 API 上线日"
+    },
+    {
+      "id": "F5",
+      "text": "智谱将 GLM-5.4 模型上线和 API 上线分别记在 2026 年 11 月 23 日和 12 月 2 日。DeepSeek-V4-Pro 则从 4 月 24 日预览到 8 月 13 日转正，调用名沿用",
+      "sources": [
+        "S20",
+        "S14",
+        "S15"
+      ],
+      "limit": "适用相应官方渠道，预览和转正并非两个型号"
+    },
+    {
+      "id": "F6",
+      "text": "Kimi 中文公告把 K3 产品与 API 上线记在 2026 年 7 月 17 日，权重在 27 日发布。OpenRouter 报告写 16 日",
+      "sources": [
+        "S21",
+        "S22",
+        "S2"
+      ],
+      "limit": "中文页采用官方中文日期，保留异文，缺少精确时间时不判断时区原因"
+    },
+    {
+      "id": "F7",
+      "text": "MiniMax 官方记录 M4 于 2026 年 12 月 3 日发布，百炼北京区域于 4 日收录。文心 5.0 报道发稿日在正文所述发布日之后一天",
+      "sources": [
+        "S24",
+        "S17",
+        "S27"
+      ],
+      "limit": "渠道上架日和媒体发稿日各自有用途"
+    },
+    {
+      "id": "F8",
+      "text": "Qwen3.8 的两个规格分日开放。字节的 Seed2.0 同时发布多个版本。方舟还列有相同权重的标准和经济服务",
+      "sources": [
+        "S16",
+        "S18",
+        "S19"
+      ],
+      "limit": "聚合按系列、规格和渠道分别处理"
+    },
+    {
+      "id": "F9",
+      "text": "Claude 的记录含迁移提示，Gemini 的记录涵盖正式版及弃用，Grok 记录区分不同长度的推理价格",
+      "sources": [
+        "S8",
+        "S9",
+        "S10",
+        "S11"
+      ],
+      "limit": "记录只反映对应时间的规则，价格和服务状态会变化"
+    },
+    {
+      "id": "F10",
+      "text": "Meta 的 Llama 4 公告同时提到已能下载及仍在训练的模型。Muse Spark 应用上线时，API 为私有预览。小米 MiMo 公告给出下载、API 和体验入口",
+      "sources": [
+        "S12",
+        "S13",
+        "S25"
+      ],
+      "limit": "限制用户的预览需单独标注"
+    },
+    {
+      "id": "F11",
+      "text": "Kimi 的部分 API 下线记录、MiniMax 的部分音乐模型发布只在所引页面标到月。腾讯记录还包含名称变更",
+      "sources": [
+        "S23",
+        "S24",
+        "S26"
+      ],
+      "limit": "日期精度仅指该份资料，补到日需要更明确的证据"
+    },
+    {
+      "id": "F12",
+      "text": "Mistral 提供预览记录，NVIDIA 发布模型参数资料。图像、音频和视频厂商分别记录了版本切换、编辑功能、产品和 API 节点",
+      "sources": [
+        "S28",
+        "S29",
+        "S30",
+        "S31",
+        "S32",
+        "S33",
+        "S34",
+        "S35"
+      ],
+      "limit": "证明存在可查来源，未据此做市场热度排名"
+    },
+    {
+      "id": "F13",
+      "text": "OpenAI、Google、阿里和字节各自的日志还覆盖图像或视频生成模型",
+      "sources": [
+        "S7",
+        "S9",
+        "S17",
+        "S19"
+      ],
+      "limit": "这些系列可以复用研发方条目，历史上架不保证今天可用"
+    }
+  ],
+  "gaps": [
+    "主要用户更关心新品、调用还是创作，仍需实际使用数据。建议让普通用户、开发者和创作者分别查找一次新版本，再记录他们先找日期、接口还是示例。",
+    "样本不覆盖所有历史版本和国家地区。官方滚动日志可能被改写，正式维护时应记录页面标题、具体段落和上次核验日。"
+  ],
+  "vendors": [
+    {
+      "id": "V1",
+      "tier": "首批",
+      "name": "DeepSeek 深度求索",
+      "series": "V、R 系列",
+      "rationale": "区分预览、转正与同一 API 名下的版本更新。",
+      "sources": [
+        "S14",
+        "S15"
+      ]
+    },
+    {
+      "id": "V2",
+      "tier": "首批",
+      "name": "阿里巴巴",
+      "series": "Qwen 千问",
+      "rationale": "同代不同尺寸经常分批开放。分列权重下载与百炼各区域上架。",
+      "sources": [
+        "S16",
+        "S17"
+      ]
+    },
+    {
+      "id": "V3",
+      "tier": "首批",
+      "name": "字节跳动",
+      "series": "豆包 Seed",
+      "rationale": "一次发布中有 Pro、Lite、Mini 和 Code，合为一个可展开的系列。",
+      "sources": [
+        "S18",
+        "S19"
+      ]
+    },
+    {
+      "id": "V4",
+      "tier": "首批",
+      "name": "智谱 Z.ai",
+      "series": "GLM",
+      "rationale": "读者可以查到模型发布后过了多久才开放 API。",
+      "sources": [
+        "S20"
+      ]
+    },
+    {
+      "id": "V5",
+      "tier": "首批",
+      "name": "月之暗面",
+      "series": "Kimi K 系列",
+      "rationale": "区分网页、API 和权重，补充旧版退役及替代建议。",
+      "sources": [
+        "S21",
+        "S22",
+        "S23"
+      ]
+    },
+    {
+      "id": "V6",
+      "tier": "首批",
+      "name": "MiniMax",
+      "series": "M 系列",
+      "rationale": "同一份官方日志还包含图像、视频和音频，后续扩展方便。",
+      "sources": [
+        "S24"
+      ]
+    },
+    {
+      "id": "V7",
+      "tier": "首批",
+      "name": "小米",
+      "series": "MiMo",
+      "rationale": "补上国内开发者关心的推理与编程模型，记录下载和托管入口。",
+      "sources": [
+        "S25",
+        "S2"
+      ]
+    },
+    {
+      "id": "V8",
+      "tier": "首批",
+      "name": "OpenAI",
+      "series": "GPT 系列",
+      "rationale": "产品分批开放、API、固定快照可分别查证。支持搜索 ChatGPT。",
+      "sources": [
+        "S5",
+        "S6",
+        "S7"
+      ]
+    },
+    {
+      "id": "V9",
+      "tier": "首批",
+      "name": "Anthropic",
+      "series": "Claude 各档位",
+      "rationale": "按同档版本对比代码能力、价格和迁移要求。",
+      "sources": [
+        "S8"
+      ]
+    },
+    {
+      "id": "V10",
+      "tier": "首批",
+      "name": "Google DeepMind",
+      "series": "Gemini",
+      "rationale": "跟踪预览、正式可用、实时交互及退役节点。",
+      "sources": [
+        "S9"
+      ]
+    },
+    {
+      "id": "V11",
+      "tier": "首批",
+      "name": "xAI / SpaceXSI",
+      "series": "Grok",
+      "rationale": "保留新旧品牌检索入口，区分模型和加速服务。",
+      "sources": [
+        "S10",
+        "S11"
+      ]
+    },
+    {
+      "id": "V12",
+      "tier": "首批",
+      "name": "Meta",
+      "series": "Llama、Muse",
+      "rationale": "涵盖可下载权重与应用先行两种路径，适合补历史。",
+      "sources": [
+        "S12",
+        "S13"
+      ]
+    },
+    {
+      "id": "V13",
+      "tier": "扩展",
+      "name": "腾讯",
+      "series": "混元 Hunyuan / Hy",
+      "rationale": "补国内云服务、翻译和 3D。保留改名前的检索入口。",
+      "sources": [
+        "S26"
+      ]
+    },
+    {
+      "id": "V14",
+      "tier": "扩展",
+      "name": "百度",
+      "series": "文心 ERNIE",
+      "rationale": "补国内通用模型和千帆接入记录。",
+      "sources": [
+        "S27"
+      ]
+    },
+    {
+      "id": "V15",
+      "tier": "扩展",
+      "name": "Mistral AI",
+      "series": "Mistral Large、Small",
+      "rationale": "补欧洲模型及公开预览记录。",
+      "sources": [
+        "S28"
+      ]
+    },
+    {
+      "id": "V16",
+      "tier": "扩展",
+      "name": "NVIDIA",
+      "series": "Nemotron",
+      "rationale": "补本地部署和开放模型，区分总参数与激活参数。",
+      "sources": [
+        "S29",
+        "S2"
+      ]
+    },
+    {
+      "id": "V17",
+      "tier": "创作",
+      "name": "Midjourney",
+      "series": "V 系列",
+      "rationale": "图像生成。区分首次可选和成为默认版本。",
+      "sources": [
+        "S30"
+      ]
+    },
+    {
+      "id": "V18",
+      "tier": "创作",
+      "name": "Black Forest Labs",
+      "series": "FLUX",
+      "rationale": "图像和视频分列，记录编辑与参考图支持。",
+      "sources": [
+        "S31"
+      ]
+    },
+    {
+      "id": "V19",
+      "tier": "创作",
+      "name": "快手",
+      "series": "可灵 Kling",
+      "rationale": "按图片、视频和不同版本拆分同场发布。",
+      "sources": [
+        "S32"
+      ]
+    },
+    {
+      "id": "V20",
+      "tier": "创作",
+      "name": "Runway",
+      "series": "Gen、Aleph",
+      "rationale": "分列生成与视频编辑。",
+      "sources": [
+        "S33"
+      ]
+    },
+    {
+      "id": "V21",
+      "tier": "创作",
+      "name": "ElevenLabs",
+      "series": "Eleven、Voice Design",
+      "rationale": "语音生成及声音设计，跟踪产品端与接口端。",
+      "sources": [
+        "S34"
+      ]
+    },
+    {
+      "id": "V22",
+      "tier": "创作",
+      "name": "Suno",
+      "series": "音乐生成 v 系列",
+      "rationale": "按版本和可用套餐记录，单列音乐时长。",
+      "sources": [
+        "S35"
+      ]
+    }
+  ],
+  "events": [
+    {
+      "id": "E1",
+      "vendor_id": "V1",
+      "model": "DeepSeek-V4-Pro",
+      "date": "2026-04-24",
+      "precision": "day",
+      "type": "公开预览",
+      "channel": "官网、App、API",
+      "note": "预览版 API 名为 deepseek-v4-pro。",
+      "sources": [
+        "S15"
+      ]
+    },
+    {
+      "id": "E2",
+      "vendor_id": "V1",
+      "model": "DeepSeek-V4-Pro",
+      "date": "2026-08-13",
+      "precision": "day",
+      "type": "正式版",
+      "channel": "官网、App、API",
+      "note": "沿用同一 API 名，原生支持 Responses API。",
+      "sources": [
+        "S14"
+      ]
+    },
+    {
+      "id": "E3",
+      "vendor_id": "V1",
+      "model": "DeepSeek-V4.1-Flash-1214",
+      "date": "2026-12-14",
+      "precision": "day",
+      "type": "版本更新",
+      "channel": "官网、App、API",
+      "note": "调用名称 deepseek-flash 保持不变。",
+      "sources": [
+        "S14"
+      ]
+    },
+    {
+      "id": "E4",
+      "vendor_id": "V2",
+      "model": "Qwen3.8-2.4T-A95B",
+      "date": "2026-08-12",
+      "precision": "day",
+      "type": "开放权重",
+      "channel": "Hugging Face、ModelScope",
+      "note": "同系列大规格先提供下载。",
+      "sources": [
+        "S16"
+      ]
+    },
+    {
+      "id": "E5",
+      "vendor_id": "V2",
+      "model": "Qwen3.8-27B",
+      "date": "2026-08-14",
+      "precision": "day",
+      "type": "开放权重",
+      "channel": "Hugging Face、ModelScope",
+      "note": "同系列的另一规格，两天后提供下载。",
+      "sources": [
+        "S16"
+      ]
+    },
+    {
+      "id": "E6",
+      "vendor_id": "V3",
+      "model": "Seed2.0",
+      "date": "2026-02-14",
+      "precision": "day",
+      "type": "系列发布",
+      "channel": "豆包、TRAE、火山引擎",
+      "note": "Pro 上线豆包，Code 上线 TRAE，系列 API 同步提供。",
+      "sources": [
+        "S18"
+      ]
+    },
+    {
+      "id": "E7",
+      "vendor_id": "V4",
+      "model": "GLM-5.4",
+      "date": "2026-11-23",
+      "precision": "day",
+      "type": "模型上线",
+      "channel": "智谱官方",
+      "note": "发布记录列出视觉编程能力，未据此推断标准 API 已开放。",
+      "sources": [
+        "S20"
+      ]
+    },
+    {
+      "id": "E8",
+      "vendor_id": "V4",
+      "model": "GLM-5.4",
+      "date": "2026-12-02",
+      "precision": "day",
+      "type": "API 上线",
+      "channel": "智谱开放平台",
+      "note": "支持图像、视频、文件输入，1M 上下文、最大输出 128K。",
+      "sources": [
+        "S20"
+      ]
+    },
+    {
+      "id": "E9",
+      "vendor_id": "V5",
+      "model": "Kimi K3",
+      "date": "2026-07-17",
+      "precision": "day",
+      "type": "产品及 API 上线",
+      "channel": "Kimi 中文官网、App、API",
+      "note": "采用中文公告所列日期。官方标注原生视觉理解与 1M 上下文。",
+      "sources": [
+        "S21"
+      ]
+    },
+    {
+      "id": "E10",
+      "vendor_id": "V5",
+      "model": "Kimi K3",
+      "date": "2026-07-27",
+      "precision": "day",
+      "type": "开放权重",
+      "channel": "Hugging Face",
+      "note": "权重和技术报告发布，许可见官方链接。",
+      "sources": [
+        "S22"
+      ]
+    },
+    {
+      "id": "E11",
+      "vendor_id": "V5",
+      "model": "Kimi K2.5",
+      "date": "2026-08",
+      "precision": "month",
+      "type": "API 下线",
+      "channel": "Kimi 开放平台",
+      "note": "按月发布的记录建议迁移到 Kimi K3。",
+      "sources": [
+        "S23"
+      ]
+    },
+    {
+      "id": "E12",
+      "vendor_id": "V6",
+      "model": "MiniMax M4",
+      "date": "2026-12-03",
+      "precision": "day",
+      "type": "模型发布",
+      "channel": "MiniMax 官方",
+      "note": "模型发布记录的日期。",
+      "sources": [
+        "S24"
+      ]
+    },
+    {
+      "id": "E13",
+      "vendor_id": "V6",
+      "model": "MiniMax M4",
+      "date": "2026-12-04",
+      "precision": "day",
+      "type": "第三方上架",
+      "channel": "阿里云百炼·北京",
+      "note": "同一模型新增接入渠道。",
+      "sources": [
+        "S17"
+      ]
+    },
+    {
+      "id": "E14",
+      "vendor_id": "V6",
+      "model": "Music-2.6",
+      "date": "2026-04",
+      "precision": "month",
+      "type": "模型发布",
+      "channel": "MiniMax 官方",
+      "note": "音乐类别，所引来源只标到月。",
+      "sources": [
+        "S24"
+      ]
+    },
+    {
+      "id": "E15",
+      "vendor_id": "V7",
+      "model": "MiMo-V2-Flash",
+      "date": "2025-12-16",
+      "precision": "day",
+      "type": "模型发布",
+      "channel": "小米 MiMo",
+      "note": "同日给出权重、API 和 AI Studio 入口。",
+      "sources": [
+        "S25"
+      ]
+    },
+    {
+      "id": "E16",
+      "vendor_id": "V8",
+      "model": "GPT-5.5",
+      "date": "2026-04-23",
+      "precision": "day",
+      "type": "分批开放",
+      "channel": "ChatGPT、Codex",
+      "note": "适用指定付费计划，快照名含当天日期。",
+      "sources": [
+        "S5",
+        "S6"
+      ]
+    },
+    {
+      "id": "E17",
+      "vendor_id": "V8",
+      "model": "GPT-5.5",
+      "date": "2026-04-24",
+      "precision": "day",
+      "type": "API 上线",
+      "channel": "OpenAI API",
+      "note": "官方原文后补日期，不能直接从快照名读取。",
+      "sources": [
+        "S5"
+      ]
+    },
+    {
+      "id": "E18",
+      "vendor_id": "V9",
+      "model": "Claude Opus 5.6",
+      "date": "2026-12-21",
+      "precision": "day",
+      "type": "API 上线",
+      "channel": "Claude Platform",
+      "note": "API 标识为 claude-opus-5-6，附有旧版迁移提示。",
+      "sources": [
+        "S8"
+      ]
+    },
+    {
+      "id": "E19",
+      "vendor_id": "V10",
+      "model": "Gemini Helium",
+      "date": "2026-12-18",
+      "precision": "day",
+      "type": "正式版",
+      "channel": "Google AI Studio、Gemini API",
+      "note": "官方注明正式可用，含免费及付费层级。",
+      "sources": [
+        "S9"
+      ]
+    },
+    {
+      "id": "E20",
+      "vendor_id": "V11",
+      "model": "Grok 4.7",
+      "date": "2026-09-21",
+      "precision": "day",
+      "type": "API 上线",
+      "channel": "Grok API",
+      "note": "文档区分标准计费和长上下文计费。",
+      "sources": [
+        "S10",
+        "S11"
+      ]
+    },
+    {
+      "id": "E21",
+      "vendor_id": "V12",
+      "model": "Llama 4 Scout",
+      "date": "2025-04-05",
+      "precision": "day",
+      "type": "开放权重",
+      "channel": "Meta、Hugging Face",
+      "note": "与 Maverick 同日提供下载。",
+      "sources": [
+        "S12"
+      ]
+    },
+    {
+      "id": "E22",
+      "vendor_id": "V12",
+      "model": "Muse Spark",
+      "date": "2026-04-08",
+      "precision": "day",
+      "type": "产品上线",
+      "channel": "Meta AI",
+      "note": "官网和 App 可用，API 当时仅对部分用户预览。",
+      "sources": [
+        "S13"
+      ]
+    },
+    {
+      "id": "E23",
+      "vendor_id": "V14",
+      "model": "文心 5.0",
+      "date": "2026-01-22",
+      "precision": "day",
+      "type": "正式版",
+      "channel": "百度",
+      "note": "正文明确指向 1 月 22 日，页面发稿时间为次日。",
+      "sources": [
+        "S27"
+      ]
+    },
+    {
+      "id": "E24",
+      "vendor_id": "V17",
+      "model": "Midjourney V9",
+      "date": "2026-12-09",
+      "precision": "day",
+      "type": "设为默认",
+      "channel": "Midjourney",
+      "note": "只用于标记默认版本变化。",
+      "sources": [
+        "S30"
+      ]
+    },
+    {
+      "id": "E25",
+      "vendor_id": "V19",
+      "model": "可灵 3.0",
+      "date": "2026-02-05",
+      "precision": "day",
+      "type": "系列发布",
+      "channel": "可灵 AI",
+      "note": "同批含图片、视频及各自的 Omni 型号。",
+      "sources": [
+        "S32"
+      ]
+    }
+  ]
+}

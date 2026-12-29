@@ -1,0 +1,13 @@
+# Runtime data and exports generated on this machine
+/web/*.sqlite3
+/web/*.sqlite3-*
+/ModelLog.zip
+/ModelLog.*.tmp
+/web/previews/
+/compare.png
+/desktop.png
+/detail.png
+/mobile.png
+.env
+.env.*
+!.env.example
