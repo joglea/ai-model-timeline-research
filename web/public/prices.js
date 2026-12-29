@@ -39,7 +39,9 @@ function listRates(tables){
     const amount=Number(m[2]);
     if(!Number.isFinite(amount))return;
     const code=(usd?'USD':'CNY')+'-'+kind;
-    rates[side]={amount,code,description:[caption,scope,label,value,unit].filter(Boolean).join(' · ')};
+    const tier=value.match(/prompts?\s*[<>≤≥]=?\s*[\d,.]+[KM]?/i)?.[0]||'';
+    const terms=[label,scope,unit,tier].join('|').toLowerCase().replace(/\s+/g,'');
+    rates[side]={amount,code,terms,description:[caption,scope,label,value,unit].filter(Boolean).join(' · ')};
   }
   if(head[0]==='计费项'){
     const split=head[1]==='时段';

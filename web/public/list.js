@@ -197,7 +197,7 @@ const modelList=(()=>{
       return '<span title="'+esc(label+' · '+(s[field]||'暂无数据')+note)+'"><i>'+label[1]+'</i>'+esc((s[field]||'—').replaceAll('、',' / '))+(note?'<sup>*</sup>':'')+'</span>';
     }).join('');
     return '<tr><td><input type="checkbox" data-ml-pick="'+id+'" aria-label="对比 '+name+'"></td>'+
-      '<th scope="row"><button class="ml-name" data-model="'+id+'" title="'+name+'"><span class="mc-logo">'+logo(m.vendor)+'</span><span><b>'+name+'</b><small>'+esc(m.vendor.name)+'</small></span></button></th>'+
+      '<th scope="row"><div class="ph-list-name"><button class="ml-name" data-model="'+id+'" title="'+name+'"><span class="mc-logo">'+logo(m.vendor)+'</span><span><b>'+name+'</b><small>'+esc(m.vendor.name)+'</small></span></button>'+modelHistory.entry(m,true)+'</div></th>'+
       Object.keys(costPeriods).map(k=>'<td class="fee-cell">'+apiCost.cell(m,false,k)+'</td>').join('')+
       '<td><time datetime="'+r.day+'">'+toDate(r.day)+'</time><small>'+esc(m.primary.kind)+'</small></td>'+
       '<td><span class="badge '+badge[m.category]+'">'+esc(m.category)+'</span></td>'+

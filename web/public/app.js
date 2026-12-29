@@ -6,7 +6,7 @@ const icon = (name,cls='icon') => '<svg aria-hidden="true" class="'+cls+'"><use 
 const logo = v => icon(v.icon,'logo '+(['grok','openai','kimi-color','xiaomimimo'].includes(v.icon)?'mono':''));
 const badge = {语言:'lang',多模态:'multi',图像:'image',视频:'video',音频:'audio'};
 const ico = {全部:'layout-grid',语言:'messages-square',多模态:'boxes',图像:'image',视频:'video',音频:'audio-lines'};
-const tabs = {timeline:'发布时间线',list:'模型列表',compare:'厂商对比',models:'模型对比',saved:'我的收藏'};
+const tabs = {timeline:'发布时间线',list:'模型列表',prices:'价格历史',compare:'厂商对比',models:'模型对比',saved:'我的收藏'};
 const eventNames = {primary:'全部记录',release:'模型发布',api:'API 上线',weights:'权重发布日',platform:'平台上线',research:'研究发布',card:'模型卡记录'};
 const weekdays = ['周日','周一','周二','周三','周四','周五','周六'];
 let db, byVendor, latest, years, saved, timer;
@@ -74,14 +74,15 @@ function filterRow(){
 function render(){
   const compare=st.view==='compare';
   $('#nav').innerHTML=Object.entries(tabs).map(([id,title])=>'<button data-nav="'+id+'" class="'+(id===st.view?'active':'')+'" '+(id===st.view?'aria-current="page"':'')+'>'+title+'</button>').join('');
-  $('h1').textContent=({timeline:'AI 模型发布年鉴',list:'模型列表',compare:'厂商发布时间对比',models:'模型对比',saved:'我的收藏'})[st.view];
+  $('h1').textContent=({timeline:'AI 模型发布年鉴',list:'模型列表',prices:'价格历史',compare:'厂商发布时间对比',models:'模型对比',saved:'我的收藏'})[st.view];
   $('#work').classList.toggle('compare',compare);
   $('#companies').hidden=compare||st.view==='models';
   $('#clear').hidden=!st.query;
   $('kbd').hidden=!!st.query;
   if($('#fee-panel'))$('#fee-panel').hidden=!['list','models'].includes(st.view);
   const comparing=modelCompare.render();
-  if(modelList.render()||comparing)return;
+  const listing=modelList.render();
+  if(modelHistory.render()||listing||comparing)return;
   filterRow();
   const q=st.query.toLowerCase().replace(/[\s._-]/g,'');
   let subset=db.models.filter(m=>m.search.includes(q) && (st.view!=='saved'||saved.has(m.id)) && (st.cat==='全部'||st.cat===m.category) && when(m) && (st.year==='all'||when(m).date.startsWith(st.year)));
@@ -217,6 +218,7 @@ function specPanel(m){
  if(s.api_price){
    const summary=modelPrices.rows(m,true);
    section+='<div class="cost-source">'+refLink(pricing.url,pricing.source)+'<time>'+esc(toDate(pricing.date.slice(0,10)))+' 记录</time></div>';
+   section+=modelHistory.entry(m);
    const tariff=modelPrices.tariff(m);
    if(summary)section+='<div class="fx-detail"><div class="mc-rates fx-rows">'+summary+'</div><p>'+esc(tariff.blocked?'超出可估算范围，展示首档':tariff.band||'基础报价')+' · '+(modelPrices.currency()?'按'+priceCurrencies[modelPrices.currency()]+'显示':'原币显示')+'，完整计价条件见下方原价表</p></div>';
    section+='<h4 class="fx-table-title">原始报价</h4>';
@@ -296,6 +298,7 @@ document.addEventListener('click',e=>{
  }
  if(!db)return;
  if(d.fx)return modelPrices.choose(d.fx);
+ if(modelHistory.click(b))return;
  if(apiCost.click(b))return;
  if(modelCompare.click(b)||modelList.click(b))return;
  if(d.nav){e.preventDefault();navigate(d.nav);return}
@@ -315,6 +318,7 @@ document.addEventListener('click',e=>{
  render();if(scrollY>$('.hero').offsetHeight)$('#main').scrollIntoView();
 });
 document.addEventListener('change',e=>{
+ modelHistory.change(e.target);
  modelCompare.change(e.target);
  modelList.change(e.target);
  const f=e.target.dataset.field;

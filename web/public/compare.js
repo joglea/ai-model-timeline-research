@@ -83,6 +83,7 @@ const modelCompare=(()=>{
   function readRoute() {
     const [view,query]=location.hash.slice(1).split('?');
     const params=new URLSearchParams(query);
+    if(view==='prices')modelHistory.route();
     priceOrder=/^(cost|daily|monthly|input|output|service):-?1$/.test(params.get('order'))?params.get('order'):'';
     if (view===urlName && params.has('ids')) {
       if(params.has('in')&&params.has('out'))apiCost.restore({input:params.get('in'),output:params.get('out'),
@@ -222,7 +223,7 @@ const modelCompare=(()=>{
     return (rows?'<div class="mc-rates fx-rows">'+rows+'</div>':hint('报价条件较复杂，未计入排序'))+
       (tariff.blocked?hint('超出报价区间，单价展示首档'):rows&&notes.length?hint(notes.join(' · ')):'')+
       (ref&&ref.rank<=55?hint(ref.source):'')+
-      '<button data-quote="'+esc(m.id)+'" class="mc-price-btn">'+(rows?'查看原价':'查看报价')+icon('chevron-right')+'</button>';
+      '<button data-quote="'+esc(m.id)+'" class="mc-price-btn">'+(rows?'查看原价':'查看报价')+icon('chevron-right')+'</button>'+modelHistory.entry(m);
   }
   const spec=(k,v)=>[specNames[k],m=>m.spec?.[k]??m[k],(m,x)=>
     (v==='tokens'?esc(String(x).replace(/^\d+$/,n=>Number(n).toLocaleString('en-US')))+' <span class="mc-unit">tokens</span>':esc(x))+evidence(m,k)];
@@ -361,7 +362,7 @@ const modelCompare=(()=>{
     }
     watchColumns(scroller);
   }
-  function render(){
+  function renderComparison(){
     const on=st.view===urlName;
     if(!on && examples){ids=[];examples=false;pristine=true;differences=false;}
     $('#work').classList.toggle('mc-active',on);
@@ -424,5 +425,5 @@ const modelCompare=(()=>{
     priceOrder=period+(priceOrder===period+':1'?':-1':':1');
     page(true);
   }
-  return {init,render,button,click,change,search,select,recalculate,sortCost,has:id=>ids.includes(id)};
+  return {init,render:renderComparison,button,click,change,search,select,recalculate,sortCost,has:id=>ids.includes(id)};
 })();
