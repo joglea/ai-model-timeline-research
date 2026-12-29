@@ -9,6 +9,7 @@ import re
 import sqlite3
 import webbrowser
 import exchange
+import price_log
 
 ROOT = Path(__file__).resolve().parent
 DATABASE = ROOT / "models.sqlite3"
@@ -32,6 +33,13 @@ def initialize():
         if not db.execute("SELECT 1 FROM sqlite_schema WHERE type='table'").fetchone():
             db.executescript((ROOT / "catalog.sql").read_text(encoding="utf-8"))
         exchange.setup(db)
+        db.execute("BEGIN IMMEDIATE")
+        price_log.setup(db)
+
+
+def price_history():
+    with connect() as db:
+        return price_log.export(db)
 
 
 def catalog(local=True,details=True):
@@ -86,6 +94,7 @@ def webpage(snapshot=False):
     payload = "null"
     if snapshot:
         data = catalog(False)
+        data['priceHistory'] = price_history()
         payload = json.dumps(data, ensure_ascii=False).replace("<", r"\u003c")
     return markup.replace("{{data}}", payload)
 
@@ -128,6 +137,8 @@ class Handler(BaseHTTPRequestHandler):
             self.respond(json.dumps(data),"application/json")
         elif path == "/api/catalog":
             self.respond(json.dumps(catalog(self.is_local()), ensure_ascii=False), "application/json")
+        elif path == "/api/price-history":
+            self.respond(json.dumps(price_history(), ensure_ascii=False, separators=(',', ':')), "application/json")
         elif path == "/api/exchange":
             with connect() as db:
                 rate = exchange.latest(db)

@@ -145,6 +145,51 @@ class CollectorTests(unittest.TestCase):
         item=next(sources.discover('demo',8,'demo-7',get))[-1]
         self.assertEqual((item['input_types'],item['context_len'],item['max_output']),('文本、音频','256,000','8,000'))
 
+    def test_daily_quotes_retries_and_source_switch(self):
+        mid=next(m['id'] for m in server.catalog()['models'] if not m['spec']['api_price'])
+        def write(stamp,price,priority=100,url='https://example.com/prices',err=''):
+            quote=sources.row(mid,priority,'vendor',url,api_price=sources.standard(price,4) if price else None,
+                              max_input='128000')
+            with server.connect() as db:
+                specs.update(db,[('test',[quote],err)],stamp)
+        write('2026-12-29T21:30:00+08:00',1)
+        write('2026-12-29T21:45:00+08:00',1)
+        write('2026-12-29T16:02:00+00:00',1)
+        write('2026-12-31T08:00:00+08:00',2,err='timeout')
+        write('2026-12-31T09:00:00+08:00',None)
+        write('2026-12-31T10:00:00+08:00',3,priority=50)
+        before=server.price_history()[mid]
+        self.assertEqual(len(before),1)
+        self.assertEqual(before[0]['days'],['2026-12-29','2026-12-30'])
+        self.assertEqual(before[0]['checked'],'2026-12-30T00:02:00+08:00')
+        write('2027-01-01T08:00:00+08:00',.5)
+        write('2027-01-01T10:00:00+08:00',1)
+        write('2027-01-02T08:00:00+08:00',1,url='https://example.com/new')
+        h=server.price_history()[mid]
+        self.assertEqual(len(h),4)
+        self.assertEqual([r['tables'][0]['rows'][0][0] for r in h],['$1','$0.5','$1','$1'])
+        self.assertEqual(h[-1]['url'],'https://example.com/new')
+        self.assertEqual(h[-2]['days'],['2027-01-01'])
+        server.initialize()
+        self.assertEqual(server.price_history()[mid],h)
+
+    def test_history_migration_and_atomic_updates(self):
+        with server.connect() as db:
+            snapshot=db.execute("SELECT count(*) FROM price_history").fetchone()[0]
+            observed=db.execute("SELECT count(*) FROM price_observations").fetchone()[0]
+            self.assertGreaterEqual(observed,snapshot)
+            self.assertGreater(snapshot,0)
+            mid=db.execute('SELECT model_id FROM model_specs WHERE api_price IS NULL LIMIT 1').fetchone()[0]
+        with self.assertRaises(ValueError),server.connect() as db:
+            row=sources.row(mid,100,'vendor','https://example.com/test',api_price=sources.standard(.5,2))
+            specs.update(db,[('example',[row],'')],'2027-01-01T08:00:00+08:00')
+            raise ValueError('rollback')
+        self.assertNotIn(mid,server.price_history())
+        with server.connect() as db:
+            self.assertEqual(db.execute("SELECT count(*) FROM price_history").fetchone()[0],snapshot)
+            self.assertEqual(db.execute("SELECT count(*) FROM price_observations").fetchone()[0],observed)
+            self.assertFalse(db.execute('PRAGMA foreign_key_check').fetchall())
+
     def test_price_tables(self):
         grid=next(sources.html_tables('<table><tr><th>id</th><th>rate</th></tr><tr><td rowspan="2">a</td><td>1</td></tr><tr><td>2</td></tr></table>'))
         self.assertEqual(grid[-1],['a','2'])

@@ -14,6 +14,7 @@ from urllib3.util.retry import Retry
 
 import feeds
 import server
+import price_log
 import spec_sources
 
 LOG = logging.getLogger('modellog')
@@ -32,14 +33,12 @@ CREATE TABLE IF NOT EXISTS spec_log (
  matched INTEGER NOT NULL, error TEXT NOT NULL
 );
 CREATE INDEX IF NOT EXISTS spec_by_source ON spec_log(source,checked_at);
-CREATE TABLE IF NOT EXISTS price_history (
- id INTEGER PRIMARY KEY, model_id TEXT NOT NULL REFERENCES models(id) ON DELETE CASCADE,
- price TEXT NOT NULL, url TEXT NOT NULL, recorded_at TEXT NOT NULL
-);
 """
 def setup():
     with server.connect() as db:
         db.executescript(DDL)
+        db.execute('BEGIN IMMEDIATE')
+        price_log.setup(db)
 
 def dump(a):
     return json.dumps(a,ensure_ascii=False,separators=(',',':'),sort_keys=True)
@@ -87,6 +86,7 @@ def update(db, results, now):
     db.execute('BEGIN IMMEDIATE')
     old={r['model_id']:dict(r) for r in db.execute('SELECT * FROM model_specs')}
     work={}
+    quoted=set()
     for name,observations,err in results:
         db.execute('INSERT INTO spec_log(source,checked_at,status,matched,error) VALUES(?,?,?,?,?)',
                    (name,now,'error' if err else 'ok',len({o[0] for o in observations}),err))
@@ -101,14 +101,18 @@ def update(db, results, now):
                 before=evidence.get(k,{})
                 if before.get('rank',0)>priority:continue
                 if before.get('rank')==priority and before.get('date')==now and before.get('url','')<url:continue
+                if k=='api_price':
+                    if not isinstance(value,list) or not value or not all(
+                        isinstance(t,dict) and t.get('head') and t.get('rows') for t in value):
+                        continue
+                    quoted.add(mid)
                 values[k]=dump(value) if k=='api_price' else str(value)
                 evidence[k]={'source':label,'url':url,'rank':priority,'date':now}
     changed=0
     for mid,(values,ev) in work.items():
         prev=old.get(mid,{})
-        if values['api_price'] and values['api_price']!=prev.get('api_price'):
-            db.execute('INSERT INTO price_history(model_id,price,url,recorded_at) VALUES(?,?,?,?)',
-                       (mid,values['api_price'],ev['api_price']['url'],now))
+        if mid in quoted:
+            price_log.observe(db,mid,values['api_price'],ev['api_price'],now)
         diff=any(values[k]!=prev.get(k) for k in FIELDS)
         changed+=int(diff)
         cols=(*FIELDS,'evidence','updated_at')
