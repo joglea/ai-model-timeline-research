@@ -68,3 +68,69 @@ test('fee rankings respond to cache and token mix, with fixed percentage across 
   assert.equal(read(ds,usage,'daily').drop,single.drop);
   assert.ok(Math.abs(read(ds,usage,'daily').last.price.amount-single.last.price.amount*usage.calls/7)<1e-10);
 });
+
+const savingsRows=(data,u=usage,opts={})=>compute(data,{metric:'savings',cycle:'monthly',...opts},u);
+const near=(n,expected)=>assert.ok(Math.abs(n-expected)<=1e-10*Math.max(1,Math.abs(expected)),n+' vs '+expected);
+test('the most money saved can differ from the biggest percentage drop',async()=>{
+  const data=await modelHistory.dataset();
+  modelPrices.configure({cny_per_usd:7},'CNY');
+  const pair=savingsRows(data,usage,{source:'events'}).filter(t=>['o3','qwen-max'].includes(t.m.id));
+  const byRate=rankChanges(pair,'all');
+  assert.equal(byRate[0].m.id,'qwen-max');
+  for(const field of ['cost','daily','monthly']){
+    const [o3,qwen]=rankChanges(pair,'all',field);
+    assert.equal(o3.m.id,'o3');
+    assert.equal(qwen.m.id,'qwen-max');
+    near(o3.selected.savings.cost,.082*7);
+    near(o3.selected.savings.daily,8.2*7);
+    near(o3.selected.savings.monthly,246*7);
+    near(qwen.selected.savings.monthly,1459.2);
+    assert.equal(o3.selected.drop,80);
+  }
+});
+test('all windows use the same two tariffs as percentage rankings and convert the unrounded net amount',async()=>{
+  const data=await modelHistory.dataset();
+  modelPrices.configure({cny_per_usd:6.68},'USD');
+  const usd=savingsRows(data);
+  modelPrices.configure({cny_per_usd:6.68},'CNY');
+  const cny=new Map(savingsRows(data).map(t=>[t.m.id,t]));
+  let compared=0;
+  for(const row of usd)for(const [interval,w] of Object.entries(row.windows)){
+    if(!w)continue;
+    const other=cny.get(row.m.id).windows[interval];
+    near(w.savings.cost,w.first.price.amount-w.last.price.amount);
+    near(w.savings.daily,w.savings.cost*usage.calls);
+    near(w.savings.monthly,w.savings.daily*30);
+    assert.equal(w.drop,other.drop);
+    assert.equal(other.savings.code,'CNY-fee');
+    for(const k of ['cost','daily','monthly'])near(other.savings[k],6.68*w.savings[k]);
+    compared++;
+  }
+  assert.ok(compared>200);
+});
+test('cache mix and workload drive savings, zero volume retains single cost and missing FX stays separated',async()=>{
+  const data=await modelHistory.dataset();
+  modelPrices.configure(null);
+  const ds=u=>savingsRows(data,u,{source:'events'}).find(t=>t.m.id==='deepseek-v4-pro').windows.all.savings;
+  const zero=ds({...usage,calls:0});
+  near(zero.cost,.089-.021125);
+  assert.equal(zero.daily,0);
+  assert.equal(zero.monthly,0);
+  near(ds({...usage,calls:200}).monthly,zero.cost*6000);
+  near(ds({...usage,hitRate:0}).cost,.108);
+  near(ds({...usage,input:0}).cost,.018);
+  const all=savingsRows(data);
+  assert.ok(all.some(t=>t.pick.rate.code==='USD-fee')&&all.some(t=>t.pick.rate.code==='CNY-fee'));
+  for(const currency of ['USD','CNY']){
+    const group=savingsRows(data,usage,{native:currency});
+    assert.ok(group.length);
+    assert.ok(group.every(t=>t.windows.all.savings.code===currency+'-fee'));
+  }
+});
+test('savings handle increases, ties, and sub-cent differences without rounding the displayed totals first',()=>{
+  const rows=[-.3,.004,.0041,.0041,0].map((v,i)=>({m:{id:String(i),name:String(i)},
+    windows:{all:{last:{day:'2026-12-01'},savings:{monthly:v}}}}));
+  const list=rankChanges(rows,'all','monthly');
+  assert.equal(list.map(t=>t.place).join(','),'1,1,3,4,5');
+  assert.equal(list.map(t=>t.m.id).join(','),'2,3,1,4,0');
+});

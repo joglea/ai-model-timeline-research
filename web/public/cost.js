@@ -226,7 +226,8 @@ const apiCost=(()=>{
       box.addEventListener('input',()=>change(box));
     }
     box.hidden=false;
-    box.querySelector('.fee-order>span').textContent=(trend?'费用周期':'按费用排序')+' · 每月按 '+monthDays+' 天';
+    const savings=trend==='savings';
+    box.querySelector('.fee-order>span').textContent=(savings?'按节省额排序':trend?'费用周期':'按费用排序')+' · 每月按 '+monthDays+' 天';
     const status=box.querySelector('.fee-status');
     status.classList.toggle('fee-warn',!usage);
     status.textContent=usage?count+(st.view==='ranking'?' 个可比':' 个可估算'):box.querySelector('[name=hitRate][aria-invalid=true]')?'命中率须为 0–100%':'请输入非负整数';
@@ -235,9 +236,10 @@ const apiCost=(()=>{
       button.disabled=!trend&&(!usage||count===0);
       button.classList.toggle('fee-active',active);
       button.setAttribute('aria-pressed',String(active));
-      button.setAttribute('aria-label',costPeriods[key]+(trend?'':'排序'));
+      button.setAttribute('aria-label',savings?costPeriods[key].slice(0,2)+'节省金额':costPeriods[key]+(trend?'':'排序'));
       button.innerHTML=costPeriods[key].slice(0,2)+(trend?'':icon(active&&dir===-1?'arrow-down-narrow-wide':'arrow-up-narrow-wide'));
-      button.title=trend?'查看'+costPeriods[key]+'走势':'按'+costPeriods[key]+(active&&dir===1?'降序':'升序')+'排列';
+      button.title=savings?'按'+costPeriods[key].slice(0,2)+'节省金额排序':
+        trend?'查看'+costPeriods[key]+'走势':'按'+costPeriods[key]+(active&&dir===1?'降序':'升序')+'排列';
     }
   }
   function click(b){
