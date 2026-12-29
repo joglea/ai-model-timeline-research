@@ -216,7 +216,7 @@ const modelCompare=(()=>{
   }
   function priceCell(m){
     const s=m.spec||{}, tariff=modelPrices.tariff(m),p=pricePreview(tariff.tables);
-    if(!p)return missing;
+    if(!p)return modelHistory.entry(m)||missing;
     const ref=s.evidence?.api_price;
     const rows=modelPrices.rows(m);
     const notes=p.notes.filter(text=>!/(美元|人民币|元\s*\/|每百万|USD|CNY)/i.test(text));
@@ -254,7 +254,7 @@ const modelCompare=(()=>{
       ]],
       ['API 计费',[
         ['API 价格',m=>m.spec?.api_price,priceCell],
-        ['首发价',m=>m.launch_price,(m,x)=>esc(modelPrices.launch(x))+hint('输入 / 输出 · 每百万 tokens')],
+        ['首发价',m=>m.launch_price,(m,x)=>esc(modelPrices.launch(x,m.launch_currency))+hint('输入 / 输出 · 每百万 tokens')],
         spec('availability'),
         ['API 模型 ID',m=>m.api_id,(m,x)=>'<code>'+esc(x)+'</code>']
       ]],

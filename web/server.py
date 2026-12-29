@@ -10,6 +10,7 @@ import sqlite3
 import webbrowser
 import exchange
 import price_log
+import price_archive
 
 ROOT = Path(__file__).resolve().parent
 DATABASE = ROOT / "models.sqlite3"
@@ -35,11 +36,17 @@ def initialize():
         exchange.setup(db)
         db.execute("BEGIN IMMEDIATE")
         price_log.setup(db)
+        price_archive.setup(db)
 
 
 def price_history():
     with connect() as db:
         return price_log.export(db)
+
+
+def archive():
+    with connect() as db:
+        return price_archive.export(db)
 
 
 def catalog(local=True,details=True):
@@ -49,6 +56,8 @@ def catalog(local=True,details=True):
             return [dict(r) for r in db.execute(sql)]
         vendors = rows("SELECT * FROM vendors ORDER BY position")
         models = {m["id"]: dict(m, events=[]) for m in rows("SELECT * FROM models ORDER BY rowid")}
+        if details:
+            price_archive.annotate(db, models)
         spec_report = None
         if details and db.execute("SELECT 1 FROM sqlite_schema WHERE name='model_specs'").fetchone():
             for s in rows("SELECT * FROM model_specs"):
@@ -95,6 +104,7 @@ def webpage(snapshot=False):
     if snapshot:
         data = catalog(False)
         data['priceHistory'] = price_history()
+        data['priceArchive'] = archive()
         payload = json.dumps(data, ensure_ascii=False).replace("<", r"\u003c")
     return markup.replace("{{data}}", payload)
 
@@ -139,6 +149,8 @@ class Handler(BaseHTTPRequestHandler):
             self.respond(json.dumps(catalog(self.is_local()), ensure_ascii=False), "application/json")
         elif path == "/api/price-history":
             self.respond(json.dumps(price_history(), ensure_ascii=False, separators=(',', ':')), "application/json")
+        elif path == "/api/price-archive":
+            self.respond(json.dumps(archive(), ensure_ascii=False, separators=(',', ':')), "application/json")
         elif path == "/api/exchange":
             with connect() as db:
                 rate = exchange.latest(db)

@@ -155,9 +155,9 @@ const modelPrices=(()=>{
         ' <small>/ '+unit(p)+'</small>'+(showOriginal&&p.original?'<small class="fx-original">原价 '+amount(p.original)+'</small>':'')+'</b></div>';
     }).join('');
   }
-  function launch(raw){
+  function launch(raw,currency='USD'){
     if(!raw)return '';
-    return raw.split(' / ').map(v=>Number.isFinite(Number(v))?amount(price({amount:Number(v),code:'USD-token'})):v).join(' / ');
+    return raw.split(' / ').map(v=>Number.isFinite(Number(v))?amount(price({amount:Number(v),code:currency+'-token'})):v).join(' / ');
   }
   function redraw(){
     if(!['list','models'].includes(st.view))return;

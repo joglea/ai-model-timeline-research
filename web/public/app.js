@@ -265,7 +265,7 @@ function specPanel(m){
      (t.caption?'<p class="cost-label">'+esc(t.caption)+'</p>':'')+body;
    }).join('');
    section+='<p class="spec-tip">展示最近收录的报价。地区、上下文长度和调用模式可能影响费用。历史报价不代表当前仍可调用。</p>';
- }else section+='<p class="spec-tip">尚未收录该版本的公开报价。</p>';
+ }else section+='<p class="spec-tip">尚未收录该版本的当前报价。</p>'+modelHistory.entry(m);
  const bySource=new Map();
  for(const [k,e] of Object.entries(ev)){
    if(k==='api_price'||k==='weights_url')continue;
@@ -279,7 +279,7 @@ function specPanel(m){
 function detail(m){
  const prev=db.models.find(p=>p.name===m.predecessor);
  const gap=prev?dayDiff(m.primary.date,prev.primary.date):null;
- const props=[['研发厂商',m.vendor.name],['主要发布节点',m.primary.kind+' · '+toDate(m.primary.date)],...(!m.spec?[['上下文长度',m.context_len],['最大输出',m.max_output]]:[]),['首发价 · 输入 / 输出',m.launch_price?modelPrices.launch(m.launch_price)+' 每百万 tokens':null],['API 模型 ID',m.api_id]];
+ const props=[['研发厂商',m.vendor.name],['主要发布节点',m.primary.kind+' · '+toDate(m.primary.date)],...(!m.spec?[['上下文长度',m.context_len],['最大输出',m.max_output]]:[]),['首发价 · 输入 / 输出',m.launch_price?modelPrices.launch(m.launch_price,m.launch_currency)+' 每百万 tokens':null],['API 模型 ID',m.api_id]];
  const main='<div class="drawer-head"><div class="tile">'+logo(m.vendor)+'</div><div class="dtitle"><h2 id="dialogtitle">'+esc(m.name)+'</h2>'+tags(m)+'</div>'+modelCompare.button(m,true)+savedButton(m)+closeBtn+'</div>'+
  '<p class="lead">'+esc(m.summary)+'</p><div class="props">'+props.filter(x=>x[1]).map(([k,v])=>'<div class="prop"><span>'+k+'</span><b>'+esc(v)+'</b></div>').join('')+'</div>'+
  (prev?'<button class="prev" data-model="'+prev.id+'">'+icon('history')+'<span>上一版本</span><b>'+esc(prev.name)+'</b>'+(gap>0?'<span>相隔 '+gap+' 天</span>':'')+icon('chevron-right')+'</button>':'');
