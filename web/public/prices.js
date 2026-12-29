@@ -195,7 +195,8 @@ const modelPrices=(()=>{
     setInterval(check,60000);
     document.addEventListener('visibilitychange',check);
   }
-  return {init,configure,currency,choose,rates,unit,amount,info,rows,strip,launch,
+  return {init,configure,currency,choose,price,rates,unit,amount,info,rows,strip,launch,
+    restoreCurrency:value=>{if(Object.hasOwn(priceCurrencies,value))configure(quote,value);},
     cost:m=>pricing(m).cost,tariff:m=>pricing(m).tariff,invalidate:()=>{cache=new WeakMap();},
     bounds:f=>priceBounds(f,currency(),quote?.cny_per_usd)};
 })();

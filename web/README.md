@@ -27,6 +27,15 @@
 - `price_log.py` 在 SQLite 的 `price_history` 表中保留每版原始价表与来源链接。`price_observations` 按价表版本和采集日保存检查时间、来源名称和优先级。价格不变时复用版本，采集失败、该次没有报价或低优先级报价未被采用时不写入当天的观察记录。安装升级只迁移已有记录及有来源证据的报价日期。
 - 每日采集和 `python -X utf8 collect.py --specs-only` 都会更新每日记录。线上分别读取 `/api/price-history` 和 `/api/price-archive`，离线版保留导出时的历史快照。执行 `python -X utf8 -m unittest test_modellog test_archive` 和 `node --test test_history.cjs test_timeline.cjs test_compare.cjs test_list.cjs test_cost.cjs` 可检查导入、迁移、重复采集、异常回滚与涨跌计算。
 
+## 多模型价格走势
+
+在「模型对比」中选择「价格走势」，或在「价格历史」里把不同厂商的模型加入对比，点击「对比走势」。[查看四家厂商的历史输入价](https://modellog.xai-router.com/#models?ids=qwen-max,o3,gemini-1-5-flash,deepseek-v4-pro&chart=price&currency=CNY)。
+
+- 切换历史价格和累计降幅时共用同一组模型。可比较输入、输出、缓存读取或服务单价，单独选择各模型的报价档位。点击图例可隐藏曲线，点击下方的模型名可追溯报价来源。
+- 历史单价使用页面所示同一份 ECB 参考汇率换算，避免把汇率波动计入模型调价。无汇率时按原币分组。不同计费单位分开绘图。
+- 累计降幅为（同档首条可比原价 − 当次原价）÷ 同档首条可比原价 × 100%。有首发价时标明首发，单次报价或零基准不计算降幅。区间筛选仅裁剪图中的记录，保留全程基准。悬停日期展示该日及之前的最近一次区间内报价和实际日期。
+- 复制链接包含所选模型、指标、档位、来源、区间、币种和隐藏的曲线。运行 `node --test test_trends.cjs` 可验证多模型比较口径和分享参数。
+
 ## 模型列表
 
 [模型列表](https://modellog.xai-router.com/#list)按版本展示数据库中的全部模型。点击模型名称查看规格与来源，点击表头切换升降序。可按厂商、类型、年份、上下文和 API 价格筛选。“更多筛选”支持发布起止日期、最大输出、权重状态、输入输出类型和收藏。日期沿用时间线的主要发布节点，仅精确到月份的记录在该月与日期区间有交集时显示。

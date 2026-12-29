@@ -159,7 +159,7 @@ const modelHistory=(()=>{
   const defaults={metric:'input',period:'all',vendor:'',source:'all',status:'all',model:'',tier:0,lane:''};
   const state={...defaults},size=12;
   let autoMetric=false;
-  let catalog,loading=false,error=false,observer,latestDay,selection,results=[],page=1,query='',lastFetch=0;
+  let catalog,request,error=false,observer,latestDay,selection,results=[],page=1,query='',lastFetch=0;
   const official=rev=>rev.rank>55;
   const label=rev=>({archive:'官网存档',directory:'目录快照',report:'媒体报道',official:'厂商公告'})[rev.authority]||(official(rev)?'厂商报价':rev.rank?'第三方参考':'原始记录');
   const amount=p=>p?modelPrices.amount(p):'—';
@@ -197,10 +197,10 @@ const modelHistory=(()=>{
     for(const [k,value] of Object.entries(state))if(value!==defaults[k])q.set(k,value);
     history.replaceState(null,'','#prices'+(q.size?'?'+q:''));
   }
-  async function load(){
-    if(loading)return;
-    loading=true;error=false;
-    try{
+  function dataset(){
+    if(catalog&&(snapshot||Date.now()-lastFetch<=300000))return Promise.resolve({catalog,latestDay});
+    if(request)return request;
+    request=(async()=>{
       async function read(url){
         const response=await fetch(url);
         if(!response.ok)throw Error('HTTP '+response.status);
@@ -214,8 +214,13 @@ const modelHistory=(()=>{
       });
       latestDay=catalog.flatMap(x=>x.series.map(s=>s.days.at(-1).day)).sort().at(-1);
       lastFetch=Date.now();
-    }catch(e){console.error(e);error=true;}
-    finally{loading=false;}
+      return {catalog,latestDay};
+    })().finally(()=>{request=null;});
+    return request;
+  }
+  async function load(){
+    error=false;
+    try{await dataset();}catch(e){console.error(e);error=true;}
     if(st.view==='prices')draw();
   }
   function renderHistory(){
@@ -231,7 +236,8 @@ const modelHistory=(()=>{
     const all=Object.fromEntries([['','全部厂商'],...db.vendors.map(v=>[v.id,v.name])]);
     $('#toolbar').innerHTML='<div class="ph-tabs" role="group" aria-label="价格指标">'+
       Object.entries(historyMetrics).map(([k,t])=>'<button data-ph-metric="'+k+'" aria-pressed="'+(state.metric===k)+'">'+t+'</button>').join('')+
-      '</div><div class="ph-filters">'+choose('vendor','筛选价格厂商',all,'ph-vendors-mobile')+choose('source','报价来源',sources)+choose('period','时间范围',periods)+'</div>';
+      '</div><div class="ph-filters">'+choose('vendor','筛选价格厂商',all,'ph-vendors-mobile')+choose('source','报价来源',sources)+choose('period','时间范围',periods)+
+      '<button class="primary ph-trend-open" data-mc="compare-trends">'+trend+'对比走势</button></div>';
     const rows=[{id:'',name:'全部厂商'},...db.vendors];
     return '<aside class="ph-vendors ph-card"><div class="ph-v-head"><b>厂商</b><span>可比</span><span>降价</span></div>'+
       rows.map(v=>{
@@ -311,7 +317,7 @@ const modelHistory=(()=>{
     return '<section class="ph-chart ph-card" aria-label="价格走势"><div class="ph-chart-top"><div class="ph-chart-title">'+
       '<span class="mc-logo">'+logo(m.vendor)+'</span><div><button data-model="'+esc(m.id)+'">'+esc(m.name)+'</button>'+
       '<div>'+esc(m.vendor.name)+tag(rev)+'</div></div></div>'+
-      '<button class="ph-records" data-ph="records">'+icon('history')+'历史报价</button></div>'+
+      '<div class="ph-actions">'+modelCompare.button(m)+'<button class="ph-records" data-ph="records">'+icon('history')+'历史报价</button></div></div>'+
       '<div class="ph-terms"><span>'+historyMetrics[state.metric]+'走势</span>'+selector+tier+'</div>'+plotArea+
       '<div class="ph-caption"><span>'+sourceLink(rev)+'</span><span title="'+esc(option?.label)+'">'+(tier?'按所选档位绘制':type+' · '+esc(option?.label))+'</span></div>'+
       milestones(s,picked)+split+'</section>';
@@ -437,8 +443,8 @@ const modelHistory=(()=>{
     return '<section class="ph-card ph-sheet"><div class="ph-sheet-top"><h2>价格变化</h2><span>'+historyMetrics[state.metric]+' · '+rows.length+' 个模型</span>'+
       '<small>降幅优先</small></div><div class="ph-table"><table><thead><tr><th>模型</th><th>期初价</th><th>末次记录</th><th>区间涨跌</th><th>变价记录日</th></tr></thead><tbody>'+
       rows.slice((page-1)*size,page*size).map(({m,stats:s})=>'<tr class="'+(state.model===m.id?'ph-current':'')+'">'+
-        '<th scope="row"><button data-ph-model="'+esc(m.id)+'"><span class="mc-logo">'+logo(m.vendor)+'</span><span><b>'+esc(m.name)+'</b><small>'+
-        esc(m.vendor.name)+' · '+label(s.rev)+'</small></span></button></th>'+
+        '<th scope="row"><div class="ph-model-tools">'+modelCompare.button(m)+'<button data-ph-model="'+esc(m.id)+'"><span class="mc-logo">'+logo(m.vendor)+'</span><span><b>'+esc(m.name)+'</b><small>'+
+        esc(m.vendor.name)+' · '+label(s.rev)+'</small></span></button></div></th>'+
         '<td>'+(s.points.length>1?amount(s.points[0].rate):'—')+'</td><td>'+amount(s.rate)+'<small>'+esc(code(s.rate).split(' / ')[1]||'')+'</small></td>'+
         '<td>'+change(s)+'</td><td>'+(s.events.length?toDate(s.events.at(-1).day):'—')+'</td></tr>').join('')+
       '</tbody></table></div>'+(pages>1?'<div class="ph-pager">'+pageBtn(page-1,'上一页',page===1)+'<span>'+page+' / '+pages+'</span>'+pageBtn(page+1,'下一页',page===pages)+'</div>':'')+'</section>'+
@@ -501,9 +507,9 @@ const modelHistory=(()=>{
       if(!m)return false;
       if(modal.open)modal.close();
       const basic=listRates(m.spec?.api_price);
-      const metric=Object.keys(historyMetrics).find(k=>basic[k])||'input';
-      Object.assign(state,defaults,{model:m.id,metric,period:'all'});
-      autoMetric=true;
+      const metric=d.metric||Object.keys(historyMetrics).find(k=>basic[k])||'input';
+      Object.assign(state,defaults,{model:m.id,metric,period:'all',source:d.historySource||'all',lane:d.lane||'',tier:Number(d.tier)||0});
+      autoMetric=!d.metric;
       st.view='prices';clearFilters();saveRoute();render();toTop();return true;
     }
     if(st.view!=='prices')return false;
@@ -554,5 +560,7 @@ const modelHistory=(()=>{
     draw();
     $('[data-ph-select="'+key+'"]')?.focus({preventScroll:true});
   }
-  return {render:renderHistory,click,change:changeControl,entry,route};
+  return {render:renderHistory,click,change:changeControl,entry,route,dataset,sources,periods,label,
+    current:()=>({id:selection?.m.id,metric:state.metric,period:state.period,source:state.source,
+      lane:selection?.picked.key,tier:state.tier})};
 })();
