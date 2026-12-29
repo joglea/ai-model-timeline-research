@@ -16,7 +16,7 @@ function quoteOptions(tables){
       const rates=listRates([{...t,rows}]);
       const label=[t.caption,...condition].filter(Boolean).join(' · ')||'基础价';
       const key=JSON.stringify([t.caption||'',condition]).replace(/\s+/g,'');
-      options.push({label,key,rates});
+      options.push({label,key,rates,table:t,rows});
     }
   }
   // Some providers publish multiple tables with the same heading. Keep their slots distinct.
@@ -319,7 +319,8 @@ const modelHistory=(()=>{
       '<div>'+esc(m.vendor.name)+tag(rev)+'</div></div></div>'+
       '<div class="ph-actions">'+modelCompare.button(m)+'<button class="ph-records" data-ph="records">'+icon('history')+'历史报价</button></div></div>'+
       '<div class="ph-terms"><span>'+historyMetrics[state.metric]+'走势</span>'+selector+tier+'</div>'+plotArea+
-      '<div class="ph-caption"><span>'+sourceLink(rev)+'</span><span title="'+esc(option?.label)+'">'+(tier?'按所选档位绘制':type+' · '+esc(option?.label))+'</span></div>'+
+      '<div class="ph-caption"><span>'+sourceLink(rev)+'</span><span title="'+esc(option?.label)+'">'+(tier?'按所选档位绘制':type+' · '+esc(option?.label))+'</span>'+
+      '<button class="ph-fees" data-mc="compare-fees">费用走势 '+icon('arrow-right')+'</button></div>'+
       milestones(s,picked)+split+'</section>';
   }
   function movement(rev,k){

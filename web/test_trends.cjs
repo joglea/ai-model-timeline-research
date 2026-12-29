@@ -5,10 +5,10 @@ const assert=require('node:assert/strict');
 const vm=require('node:vm');
 const read=name=>fs.readFileSync(path.join(__dirname,name),'utf8');
 const snapshot=JSON.parse(read('ModelLog.html').match(/const snapshot=(\{.+\});\r?\n/)[1]);
-const {trendLine,trendGroups,trendScale,trendAsOf,archiveSeries,modelPrices,priceTrends,modelHistory,historyMetrics}=vm.runInNewContext(
-  ['prices','history','trends'].map(n=>read('public/'+n+'.js')).join('\n')+
-  '\n({trendLine,trendGroups,trendScale,trendAsOf,archiveSeries,modelPrices,priceTrends,modelHistory,historyMetrics})',
-  {URLSearchParams,snapshot,db:snapshot});
+const {trendLine,feeTrendLine,trendGroups,trendScale,trendAsOf,archiveSeries,modelPrices,priceTrends,modelHistory,historyMetrics,apiCost}=vm.runInNewContext(
+  ['prices','cost','list','history','trends'].map(n=>read('public/'+n+'.js')).join('\n')+
+  '\n({trendLine,feeTrendLine,trendGroups,trendScale,trendAsOf,archiveSeries,modelPrices,priceTrends,modelHistory,historyMetrics,apiCost})',
+  {URLSearchParams,snapshot,db:snapshot,$:()=>null});
 const archive=JSON.parse(read('price_archive.json'));
 const ids=['qwen-max','o3','gemini-1-5-flash','deepseek-v4-pro'];
 function line(id,filters={},from='',events=archive.filter(e=>e.model===id)){
@@ -112,4 +112,107 @@ test('every published historical point gives the same reduction in both currenci
       });
     });
   }
+});
+
+const workload={input:10000,output:1000,hitRate:50,calls:100};
+function historicalFee(id,cycle='cost',usage=workload,options={},from='',events=archive.filter(e=>e.model===id)){
+  const row=events.length?{series:archiveSeries(events,[],id)}:undefined;
+  return feeTrendLine({id},row,{cycle,source:'all',picks:new Map(),...options},from,modelPrices.price,usage);
+}
+function close(a,b){assert.ok(Math.abs(a-b)<1e-9*Math.max(1,Math.abs(b)),a+' ≠ '+b);}
+
+test('one workload is priced at each archived tariff, independently of the current price sheet',()=>{
+  modelPrices.configure({cny_per_usd:7},'USD');
+  for(const [cycle,multiplier] of [['cost',1],['daily',100],['monthly',3000]]){
+    const r=historicalFee('o3',cycle).range;
+    close(r.initial.price.amount,.1025*multiplier);
+    close(r.last.price.amount,.0205*multiplier);
+    close(r.last.drop,80);
+    assert.equal(r.fallback,false);
+    assert.equal(r.last.rate.cost.cachedTokens,5000);
+    const qwen=historicalFee('qwen-max',cycle).range;
+    close(qwen.last.price.amount,.0336*multiplier/7);
+    assert.equal(qwen.fallback,true);
+    const zoom=historicalFee('o3',cycle,workload,{},'2025-06-01').range;
+    assert.equal(zoom.points.length,1);
+    close(zoom.points[0].drop,80);
+  }
+  modelPrices.configure({cny_per_usd:7},'CNY');
+  const r=historicalFee('o3','monthly').range;
+  close(r.last.price.amount,61.5*7);
+  close(r.last.drop,80);
+  assert.equal(r.last.price.code,'CNY-fee');
+  const deep=historicalFee('deepseek-v4-pro','monthly').range;
+  close(deep.initial.price.amount,267);
+  close(deep.last.price.amount,63.375);
+  assert.equal(apiCost.formatAmount(deep.last.price.amount,deep.last.price.code,'monthly'),'¥63.38');
+  assert.equal(apiCost.formatAmount(deep.last.rate.cost.amount,'CNY-fee'),'¥0.021125');
+  assert.ok(deep.points[1].price.amount>deep.points[2].price.amount);
+});
+
+test('cache reads use the rate on each date, matching the full input length before discounts',()=>{
+  modelPrices.configure({cny_per_usd:7},'USD');
+  const id='gemini-1-5-flash';
+  const usage={...workload,input:128000,hitRate:100};
+  const base=historicalFee(id,'cost',usage);
+  assert.equal(base.pick.lane,'标准');
+  assert.equal(base.range.initial.rate.cost.fallback,true);
+  close(base.range.initial.price.amount,(128000*.35+1000*1.05)/1e6);
+  assert.equal(base.range.last.rate.cost.fallback,false);
+  close(base.range.last.price.amount,(128000*.01875+1000*.3)/1e6);
+  const long=historicalFee(id,'cost',{...usage,input:128001},{picks:new Map([[id,base.pick]])});
+  assert.equal(long.pick.lane,'>128K tokens');
+  close(long.range.last.price.amount,(128001*.0375+1000*.6)/1e6);
+  const noHit=historicalFee(id,'cost',{...usage,hitRate:0}).range;
+  assert.equal(noHit.fallback,false);
+  close(noHit.last.price.amount,(128000*.075+1000*.3)/1e6);
+});
+
+test('missing required rates, per-image quotes, zero, invalid input and absent FX never imply a discount',()=>{
+  modelPrices.configure(null);
+  const onlyInput=events([4,2]);
+  const simulate=(usage,cycle='cost',items=onlyInput)=>historicalFee('example',cycle,usage,{},'',items);
+  assert.equal(simulate(workload).reason,'缺输出价');
+  assert.equal(simulate(null).reason,'用量无效');
+  const inputOnly={...workload,output:0,calls:0};
+  assert.equal(simulate(inputOnly).range.last.drop,50);
+  assert.equal(simulate(inputOnly,'daily').range.last.price.amount,0);
+  assert.equal(simulate(inputOnly,'monthly').range.last.drop,null);
+  assert.equal(simulate(inputOnly,'cost',events([4,2],'image')).reason,'按张计费');
+  const rows=['o3','qwen-max'].map(id=>historicalFee(id));
+  assert.equal(trendGroups(rows,'price').keys.length,2);
+  assert.equal(trendGroups(rows,'drop').keys.length,1);
+});
+
+test('daily estimates match the list calculator across published models and input brackets',async()=>{
+  const {catalog}=await modelHistory.dataset();
+  for(const input of [10000,250000]){
+    const usage={...workload,input};
+    apiCost.restore(usage);
+    modelPrices.configure({cny_per_usd:7},'CNY');
+    let checked=0;
+    for(const row of catalog){
+      const current=modelPrices.cost(row.m);
+      if(current.reason)continue;
+      const result=feeTrendLine(row.m,row,{cycle:'monthly',source:'daily',picks:new Map()},'',modelPrices.price,usage);
+      assert.equal(result.reason,'',row.m.id);
+      assert.equal(result.range.last.day,row.series.find(s=>s.daily).days.at(-1).day);
+      close(result.range.last.price.amount,current.monthly);
+      checked++;
+    }
+    assert.ok(checked>200);
+  }
+});
+
+test('a fee chart keeps its cycle, filters and discount mode when shared',()=>{
+  modelPrices.configure({cny_per_usd:7},'CNY');
+  priceTrends.restore(new URLSearchParams('chart=cost&cycle=monthly&mode=drop&currency=USD&source=events&period=90'));
+  assert.equal(priceTrends.fees,true);
+  const q=new URLSearchParams(priceTrends.params(ids));
+  for(const [k,v] of Object.entries({chart:'cost',cycle:'monthly',mode:'drop',currency:'USD',source:'events',period:'90'}))
+    assert.equal(q.get(k),v);
+  priceTrends.setFees(false);
+  assert.equal(new URLSearchParams(priceTrends.params(ids)).get('chart'),'drop');
+  priceTrends.restore(new URLSearchParams('chart=cost&cycle=invalid'));
+  assert.equal(new URLSearchParams(priceTrends.params(ids)).get('cycle'),'cost');
 });

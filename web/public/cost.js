@@ -73,6 +73,11 @@ function selectTariff(tables,input){
 function calculateRequest(m,rates,usage,tariff){
   if(!usage)return {reason:'用量无效'};
   if(!m.spec?.api_price?.length)return {reason:'暂无报价'};
+  return estimateTokenCost(m,rates,usage,tariff);
+}
+// Archived tariffs remain usable even after a model loses its current price sheet.
+function estimateTokenCost(m,rates,usage,tariff){
+  if(!usage)return {reason:'用量无效'};
   if(tariff.blocked)return {reason:tariff.blocked};
   const token=p=>p?.code?.endsWith('-token');
   const {input,output}=rates;
@@ -105,7 +110,7 @@ function calculateRequest(m,rates,usage,tariff){
   parts.input=regularFee+cachedFee;
   const total=parts.input+parts.output,daily=total*calls,monthly=daily*monthDays;
   if(!Number.isFinite(monthly))return {reason:'超出计算范围'};
-  const maxIn=listTokens(m.spec.max_input),maxOut=listTokens(m.max_output),context=listTokens(m.context_len);
+  const maxIn=listTokens(m.spec?.max_input),maxOut=listTokens(m.max_output),context=listTokens(m.context_len);
   const warning=maxIn&&usage.input>maxIn?'超过输入上限':maxOut&&usage.output>maxOut?'超过输出上限':
     context&&usage.input+usage.output>context?'超过上下文':'';
   return {amount:total,daily,monthly,code,...parts,band:tariff.band||'',warning,
@@ -140,11 +145,13 @@ const apiCost=(()=>{
   function init(){
     try{restore(JSON.parse(localStorage.getItem(storage)));}catch{}
   }
-  function money(cost,part='amount'){
-    const n=cost[part];
+  function formatAmount(n,code,part='amount'){
     const format=Math.abs(n)>=1&&['daily','monthly'].includes(part)?volume:decimal;
-    return (cost.code.startsWith('USD-')?'$':'¥')+format.format(n);
+    // Remove multiplication noise at half-cent boundaries only when formatting totals.
+    const display=format===volume&&Math.abs(n)<1e12?Number(n.toPrecision(15)):n;
+    return (code.startsWith('USD-')?'$':'¥')+format.format(display);
   }
+  const money=(cost,part='amount')=>formatAmount(cost[part],cost.code,part);
   function cell(m,full=false,period='cost'){
     const cost=modelPrices.cost(m);
     if(cost.reason)return '<span class="fee-missing" title="'+esc(cost.reason)+'">'+(period==='cost'?esc(cost.reason):'—')+'</span>';
@@ -200,7 +207,7 @@ const apiCost=(()=>{
     if(st.view==='list')modelList.recalculate();
     else modelCompare.recalculate();
   }
-  function panel(count,period,dir){
+  function panel(count,period,dir,trend=false){
     let box=$('#fee-panel');
     if(!box){
       box=document.createElement('section');
@@ -218,16 +225,18 @@ const apiCost=(()=>{
       box.addEventListener('input',()=>change(box));
     }
     box.hidden=false;
+    box.querySelector('.fee-order>span').textContent=(trend?'费用周期':'按费用排序')+' · 每月按 '+monthDays+' 天';
     const status=box.querySelector('.fee-status');
     status.classList.toggle('fee-warn',!usage);
     status.textContent=usage?count+' 个可估算':box.querySelector('[name=hitRate][aria-invalid=true]')?'命中率须为 0–100%':'请输入非负整数';
     for(const button of box.querySelectorAll('[data-fee-sort]')){
       const key=button.dataset.feeSort,active=key===period;
-      button.disabled=!usage||count===0;
+      button.disabled=!trend&&(!usage||count===0);
       button.classList.toggle('fee-active',active);
       button.setAttribute('aria-pressed',String(active));
-      button.innerHTML=costPeriods[key].slice(0,2)+icon(active&&dir===-1?'arrow-down-narrow-wide':'arrow-up-narrow-wide');
-      button.title='按'+costPeriods[key]+(active&&dir===1?'降序':'升序')+'排列';
+      button.setAttribute('aria-label',costPeriods[key]+(trend?'':'排序'));
+      button.innerHTML=costPeriods[key].slice(0,2)+(trend?'':icon(active&&dir===-1?'arrow-down-narrow-wide':'arrow-up-narrow-wide'));
+      button.title=trend?'查看'+costPeriods[key]+'走势':'按'+costPeriods[key]+(active&&dir===1?'降序':'升序')+'排列';
     }
   }
   function click(b){
@@ -238,5 +247,5 @@ const apiCost=(()=>{
     }else return false;
     return true;
   }
-  return {init,panel,cell,click,restore,get usage(){return usage;}};
+  return {init,panel,cell,click,restore,formatAmount,get usage(){return usage;}};
 })();

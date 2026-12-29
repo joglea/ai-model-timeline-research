@@ -65,6 +65,7 @@ const modelCompare=(()=>{
   const storage='modellog.compare.v1';
   const exampleIds=['gpt-6-3-astra','claude-sonnet-5-6','deepseek-v4-1-flash-1214'];
   const glyph={
+    fee:'<rect x="4" y="2" width="16" height="20" rx="3"/><path d="M8 7h8M8 12h.1m3.9 0h.1m3.9 0h.1M8 16h.1m3.9 0h.1m3.9 0h.1"/>',
     plus:'<path d="M5 12h14M12 5v14"/>',
     columns:'<rect x="3" y="4" width="18" height="16" rx="3"/><path d="M12 4v16M6.5 9h2M15.5 9h2M6.5 13h2M15.5 13h2"/>',
     link:'<path d="M10 13a5 5 0 0 0 7.6.5l3-3a5 5 0 0 0-7-7l-1.8 1.8M14 11a5 5 0 0 0-7.6-.5l-3 3a5 5 0 0 0 7 7l1.8-1.8"/>'
@@ -76,7 +77,7 @@ const modelCompare=(()=>{
   const norm=s=>s.toLowerCase().replace(/[\s._-]/g,'');
   const smallLogo=v=>'<span class="mc-logo">'+logo(v)+'</span>';
   let ids=[], draft, examples=false, pristine=true, differences=false, ordered=[],lookup,resize;
-  let priceOrder='',trends=false,chooseTrends=false;
+  let priceOrder='',trends=false,chooseTrends=false,chooseFees=false;
   function valid(items) {
     return [...new Set((Array.isArray(items)?items:[]).filter(id=>lookup.has(id)))];
   }
@@ -85,7 +86,7 @@ const modelCompare=(()=>{
     const params=new URLSearchParams(query);
     if(view==='prices')modelHistory.route();
     if(view===urlName){
-      trends=['price','drop'].includes(params.get('chart'));
+      trends=['price','drop','cost'].includes(params.get('chart'));
       if(trends)priceTrends.restore(params);
     }
     priceOrder=/^(cost|daily|monthly|input|output|service):-?1$/.test(params.get('order'))?params.get('order'):'';
@@ -173,8 +174,9 @@ const modelCompare=(()=>{
     setSelection(checked?[...ids,...list]:ids.filter(id=>!changed.has(id)));
     sync();
   }
-  function picker(text='',plot=st.view===urlName&&trends,seed='') {
+  function picker(text='',plot=st.view===urlName&&trends,seed='',fees=plot&&st.view===urlName&&priceTrends.fees) {
     chooseTrends=plot;
+    chooseFees=fees;
     draft=new Set(examples&&st.view!==urlName?[]:ids);
     if(seed)draft.add(seed);
     show('<div class="mc-picker"><div class="drawer-head"><h2 id="dialogtitle">选择对比模型</h2>'+closeBtn+'</div>'+
@@ -216,7 +218,7 @@ const modelCompare=(()=>{
   function updatePicker(){
     $('#mc-chips').innerHTML=Array.from(draft,id=>'<button data-unpick="'+esc(id)+'" aria-label="从待选中移除 '+esc(lookup.get(id).name)+'">'+esc(lookup.get(id).name)+icon('x')+'</button>').join('');
     $$('#mc-list input').forEach(i=>i.checked=draft.has(i.value));
-    $('#mc-apply').textContent=(chooseTrends?'查看走势':'查看对比')+'（'+draft.size+'）';
+    $('#mc-apply').textContent=(chooseFees?'查看费用走势':chooseTrends?'查看走势':'查看对比')+'（'+draft.size+'）';
     $('#mc-apply').disabled=draft.size===0;
   }
 
@@ -350,14 +352,15 @@ const modelCompare=(()=>{
     updateLink();
     $('#toolbar').innerHTML='<div class="mc-tools"><div class="mc-views" role="group" aria-label="对比方式">'+
       '<button data-mc="matrix" aria-pressed="'+(!trends)+'">'+svg('columns')+'参数对比</button>'+
-      '<button data-mc="trends" aria-pressed="'+trends+'">'+priceTrends.icon+'价格走势</button></div>'+
+      '<button data-mc="trends" aria-pressed="'+(trends&&!priceTrends.fees)+'">'+priceTrends.icon+'价格走势</button>'+
+      '<button data-mc="fees" aria-pressed="'+(trends&&priceTrends.fees)+'">'+svg('fee')+'费用走势</button></div>'+
       '<button class="primary" data-mc="choose">'+svg('plus')+'添加模型</button>'+
       (n?'<span class="mc-summary">'+(examples?'示例组合 · ':'')+n+' 个模型 · '+new Set(models.map(m=>m.vendor_id)).size+' 家厂商</span>':'')+'</div>'+
       (n?'<div class="mc-tools">'+(n>1&&!trends?'<label class="mc-diff"><input type="checkbox" id="mc-diff" '+(differences?'checked':'')+'>只看差异</label>':'')+
       (snapshot?'':'<button class="category" data-mc="copy">'+svg('link')+'复制链接</button>')+
       '<button data-mc="clear" class="mc-clear">清空</button></div>':'');
     if(trends){
-      if($('#fee-panel'))$('#fee-panel').hidden=true;
+      if((!n||!priceTrends.fees)&&$('#fee-panel'))$('#fee-panel').hidden=true;
       priceTrends.render(models,updateLink);
       return;
     }
@@ -421,12 +424,16 @@ const modelCompare=(()=>{
       case 'right':stepColumn(1);break;
       case 'choose':picker();break;
       case 'matrix':trends=false;page();break;
+      case 'fees':
       case 'trends':
         if(!trends&&examples){ids=priceTrends.example(lookup);priceTrends.reset();}
+        priceTrends.setFees(d.mc==='fees');
         trends=true;page();break;
       case 'trend-example':
         examples=true;ids=priceTrends.example(lookup);differences=false;priceOrder='';
-        priceTrends.reset();page();break;
+        priceTrends.reset(priceTrends.fees);page();break;
+      case 'compare-fees':
+        picker('',true,modelHistory.current().id,true);break;
       case 'compare-trends':{
         const current=modelHistory.current();
         if(ids.length<2)picker('',true,current.id);
@@ -438,7 +445,10 @@ const modelCompare=(()=>{
       case 'apply':
         if(!draft.size)break;
         setSelection([...draft]);
-        if(chooseTrends&&st.view==='prices')priceTrends.fromHistory(modelHistory.current(),ids);
+        if(chooseTrends&&st.view==='prices'){
+          priceTrends.fromHistory(modelHistory.current(),ids);
+          priceTrends.setFees(chooseFees);
+        }
         trends=chooseTrends;modal.close();navigate(urlName);break;
       case 'clear':setSelection([]);sync();break;
       case 'example':examples=true;ids=activeDemo();page();break;
@@ -455,11 +465,13 @@ const modelCompare=(()=>{
     }
   }
   function recalculate(){
+    if(trends&&priceTrends.fees)return priceTrends.recalculate();
     page();
     const scroller=$('.mc-scroll');
     if(scroller)scroller.scrollTop=0;
   }
   function sortCost(period){
+    if(trends&&priceTrends.fees)return priceTrends.recalculate(period);
     priceOrder=period+(priceOrder===period+':1'?':-1':':1');
     page(true);
   }
