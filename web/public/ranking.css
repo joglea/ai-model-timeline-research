@@ -31,6 +31,8 @@
 .rk-reset:hover,.rk-table a:hover,.rk-sort:hover{color:var(--blue)}
 .rk-board .fx-strip{padding:12px 18px;flex-wrap:wrap}
 .rk-board .tc-dates{--pad:18px}
+.rk-coverage{margin-left:auto;display:flex;align-items:center;gap:15px}
+.rk-coverage .rk-toggle[aria-pressed=true]{color:var(--blue)}
 .rk-board .tc-tabs{margin-left:auto}
 .rk-board .tc-tabs button{gap:7px}
 .rk-board .tc-tabs span{font-size:11px;padding:2px 5px;min-width:18px;border-radius:6px;background:var(--panel)}
@@ -83,9 +85,12 @@
 .rk-savings .rk-current b{font-size:13px}
 .rk-savings thead th:nth-child(2){width:21%}
 .rk-savings thead th:nth-child(5){width:9%}
+.rk-cumulative thead th:nth-child(2){width:21%}
 .rk-cumulative thead th:nth-child(3){width:16%}
-.rk-cumulative thead th:nth-child(6){width:9%}
-.rk-cumulative thead th:nth-child(7){width:14%}
+.rk-cumulative thead th:nth-child(5){width:14%}
+.rk-cumulative thead th:nth-child(6){width:11%}
+.rk-cumulative .rk-spent{--cut-line:var(--blue);color:var(--ink);font-size:13px}
+.rk-cumulative .rk-spent.rk-current{color:var(--blue)}
 .rk-cumulative .rk-span span{font-size:11px}
 .rk-cumulative .rk-quote b,.rk-cumulative .rk-value b{letter-spacing:-.15px}
 .rk-current i{height:4px;border-radius:4px;position:absolute;top:calc(50% + 16px);left:9px;width:calc(100% - 23px);background:linear-gradient(to right,var(--cut-line) var(--cut),var(--border) var(--cut))}
@@ -95,6 +100,7 @@
 .rk-empty{text-align:center;padding:50px 10px;font-size:14px}
 .rk-empty button{margin:4px}
 @media(max-width:1050px){
+ .rk-cumulative thead th:nth-child(6){width:12%}
  .rk-table tr>*{padding-inline:6px}
  .rk-table thead button{gap:2px;font-size:11px}
  .rk-table thead th:last-child{width:6%}
@@ -105,6 +111,10 @@
  .rk-savings thead th:nth-child(5){width:10%}
 }
 @media(max-width:890px){
+ .rk-coverage span{display:none}
+ .rk-cumulative .rk-spent:not(.rk-current){background:none;text-align:left;padding:0!important}
+ .rk-cumulative .rk-spent.rk-current{border-radius:7px}
+ .rk-cumulative .rk-quote:not(.rk-span){padding-block:8px}
  .rk-board .tc-dates{--pad:14px}
  .rk-cumulative .rk-value{grid-column:span 2}
  .rk-cumulative .rk-span{grid-column:1/-1;display:flex;align-items:baseline;gap:6px}
@@ -154,6 +164,7 @@
  .rk-actions{right:12px}
  .rk-current b{font-size:12.5px}
  .rk-head .ph-select{font-size:12px;height:28px;padding-inline:7px}
+ .rk-head:has([data-rank-filter="cumulativeOrder"])>div:first-child{gap:5px}
  .rk-savings .rk-value{grid-column:span 2}
  .rk-savings .rk-value b,.rk-savings .rk-quote b{font-size:13px}
  .rk-savings .rk-value small{margin-bottom:2px}

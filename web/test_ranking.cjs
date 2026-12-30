@@ -5,9 +5,9 @@ const test=require('node:test');
 const assert=require('node:assert/strict');
 const read=name=>fs.readFileSync(path.join(__dirname,name),'utf8');
 const snapshot=JSON.parse(read('ModelLog.html').match(/const snapshot=(\{.+\});\r?\n/)[1]);
-const {modelPrices,modelHistory,rankingWindow,rankingRows,rankChanges,feeTrendLine,savingsInterval,rankingDates,archiveSeries}=vm.runInNewContext(
+const {modelPrices,modelHistory,rankingWindow,rankingRows,rankChanges,feeTrendLine,savingsInterval,rankingDates,archiveSeries,rankingView}=vm.runInNewContext(
   ['prices','cost','list','history','trends','ranking'].map(k=>read('public/'+k+'.js')).join('\n')+
-  '\n({modelPrices,modelHistory,rankingWindow,rankingRows,rankChanges,feeTrendLine,savingsInterval,rankingDates,archiveSeries})',{snapshot,db:snapshot,URLSearchParams});
+  '\n({modelPrices,modelHistory,rankingWindow,rankingRows,rankChanges,feeTrendLine,savingsInterval,rankingDates,archiveSeries,rankingView})',{snapshot,db:snapshot,URLSearchParams});
 const usage={input:10000,output:1000,calls:100,hitRate:50};
 const compute=(data,filter={},u=usage)=>rankingRows(data.catalog,data.latestDay,
   {metric:'input',cycle:'cost',source:'all',...filter},u,modelPrices.price);
@@ -217,4 +217,72 @@ test('a temporary discount counts even if both ends of the selected range have t
   assert.equal(ranked[0].selected.last.totals.days,7);
   near(ranked[0].selected.last.totals.saved,6);
   near(ranked[2].selected.last.totals.saved,-6);
+});
+
+test('cumulative sort modes use the same window but distinguish savings, ratio and total spend',()=>{
+  const rows=[[1000,600],[100,20],[10,10],[50,25],[200,100],[0,4]].map(([base,spent],i)=>({
+    m:{id:String(i),name:String(i)},windows:{cumulative:{last:{day:'2026-12-01',totals:{base,spent,saved:base-spent}}}}
+  }));
+  const view=(by,sort,show='auto')=>rankingView(rows,{metric:'cumulative',by,sort,show});
+  const ids=v=>v.entries.map(t=>t.m.id).join(',');
+  assert.equal(ids(view('amount','desc')),'0,4,1,3');
+  const ratio=view('ratio','desc');
+  assert.equal(ids(ratio),'1,3,4,0');
+  assert.equal(ratio.entries.map(t=>t.place).join(','),'1,2,2,4');
+  assert.equal(ids(view('spent','asc')),'5,2,1,3,4,0');
+  assert.equal(ids(view('spent','asc','cuts')),'1,3,4,0');
+  assert.equal(ids(view('spent','desc','all')),'0,4,3,1,2,5');
+  const asc=view('ratio','asc','all');
+  assert.equal(ids(asc),'2,0,3,4,1,5');
+  assert.equal(asc.entries.at(-1).place,null);
+  assert.equal(asc.entries[0].place,1);
+  assert.equal(asc.top.map(t=>t.m.id).join(','),'2,0,3');
+  assert.equal(view('spent','asc').top.map(t=>t.m.id).join(','),'5,2,1');
+});
+
+test('full-window sorting excludes later launches and early cutoffs before assigning places and picking the top three',async()=>{
+  const data=await modelHistory.dataset();
+  modelPrices.configure({cny_per_usd:7},'USD');
+  for(const [from,to] of [['2026-04-01','2026-06-30'],['2026-06-01','2026-08-31']]){
+    const options={metric:'cumulative',by:'spent',from,to,sort:'asc',show:'auto'};
+    const rows=compute(data,options);
+    const list=rankingView(rows,{...options,full:'1'});
+    assert.ok(rows.some(t=>t.m.id==='deepseek-v4-pro'));
+    assert.ok(!list.entries.some(t=>t.m.id==='deepseek-v4-pro'));
+    assert.ok(list.entries.length&&list.partialCount>0);
+    assert.equal(list.count+list.partialCount,rows.length);
+    assert.equal(list.top[0].place,1);
+    assert.ok(list.entries.every(t=>t.selected.start===from&&t.selected.end===to));
+  }
+});
+
+test('total spend sums historic prices and percentage compares against the full launch budget',async()=>{
+  const data=await modelHistory.dataset();
+  const window={metric:'cumulative',from:'2025-05-01',to:'2025-06-30'};
+  const load=(by,sort,usageOverride=usage)=>rankingView(compute(data,window,usageOverride),{...window,by,sort,show:'all'}).entries;
+  const o3=entries=>entries.find(t=>t.m.id==='o3');
+  modelPrices.configure({cny_per_usd:7},'USD');
+  const ratio=load('ratio','desc'),spent=load('spent','asc');
+  near(o3(ratio).score,172.2/625.25*100);
+  near(o3(spent).score,453.05);
+  near(o3(load('spent','asc',{...usage,calls:200})).score,906.10);
+  const zero=load('ratio','desc',{...usage,calls:0});
+  assert.ok(zero.length&&zero.every(t=>t.place===null&&t.score===null));
+  const free=load('spent','asc',{...usage,calls:0});
+  assert.ok(free.length&&free.every(t=>t.place===1&&t.score===0));
+  modelPrices.configure({cny_per_usd:7},'CNY');
+  const cnyRatio=load('ratio','desc'),cnySpent=load('spent','asc');
+  assert.equal(cnyRatio.map(t=>t.m.id).join(','),ratio.map(t=>t.m.id).join(','));
+  for(const [i,row] of cnySpent.entries()){
+    near(row.score,spent[i].score*7);
+    near(cnyRatio[i].score,ratio[i].score);
+  }
+});
+test('ratio sorting handles increased costs and preserves meaningful fractions below display precision',()=>{
+  const rows=[.01001,.01002,0,-1,1/3,100/300].map((saved,i)=>({
+    m:{id:String(i),name:String(i)},windows:{cumulative:{last:{day:'2026-03-31',totals:{saved,base:100,spent:100-saved}}}}
+  }));
+  const list=rankChanges(rows,'cumulative','ratio');
+  assert.equal(list.map(t=>t.m.id).join(','),'4,5,1,0,2,3');
+  assert.equal(list.map(t=>t.place).join(','),'1,1,3,4,5,6');
 });
