@@ -5,9 +5,9 @@ const assert=require('node:assert/strict');
 const vm=require('node:vm');
 const read=name=>fs.readFileSync(path.join(__dirname,name),'utf8');
 const snapshot=JSON.parse(read('ModelLog.html').match(/const snapshot=(\{.+\});\r?\n/)[1]);
-const {trendLine,feeTrendLine,trendGroups,trendScale,trendAsOf,archiveSeries,modelPrices,priceTrends,modelHistory,historyMetrics,apiCost,savingsInterval,intervalAsOf,intervalError}=vm.runInNewContext(
+const {trendLine,feeTrendLine,trendGroups,trendScale,trendAsOf,archiveSeries,modelPrices,priceTrends,modelHistory,historyMetrics,apiCost,savingsInterval,intervalAsOf,intervalError,cumulativeCurve,cumulativeValue,cumulativeAxes}=vm.runInNewContext(
   ['prices','cost','list','history','trends'].map(n=>read('public/'+n+'.js')).join('\n')+
-  '\n({trendLine,feeTrendLine,trendGroups,trendScale,trendAsOf,archiveSeries,modelPrices,priceTrends,modelHistory,historyMetrics,apiCost,savingsInterval,intervalAsOf,intervalError})',
+  '\n({trendLine,feeTrendLine,trendGroups,trendScale,trendAsOf,archiveSeries,modelPrices,priceTrends,modelHistory,historyMetrics,apiCost,savingsInterval,intervalAsOf,intervalError,cumulativeCurve,cumulativeValue,cumulativeAxes})',
   {URLSearchParams,snapshot,db:snapshot,$:()=>null});
 const archive=JSON.parse(read('price_archive.json'));
 const ids=['qwen-max','o3','gemini-1-5-flash','deepseek-v4-pro'];
@@ -385,4 +385,67 @@ test('sparse interval calculation matches a day-by-day sum for every comparable 
     count++;
   }
   assert.ok(count>40);
+});
+
+test('cumulative ratio follows each calendar day after a price cut, not the chord between endpoints',()=>{
+  modelPrices.configure({cny_per_usd:7},'USD');
+  const points=accumulated('o3','2025-05-01','2025-06-30').range.points;
+  const curve=key=>cumulativeCurve(points,key);
+  const ratio=curve('ratio');
+  close(ratio.find(p=>p.day==='2025-06-09').value,0);
+  for(let i=1;i<=21;i++){
+    const day='2025-06-'+(i+9);
+    const p=ratio.find(t=>t.day===day);
+    close(p.value,80*i/(40+i));
+    close(p.value,cumulativeValue(intervalAsOf(points,day).totals,'ratio'));
+    if(i>1&&i<21)assert.ok(!p.marker);
+  }
+  close(curve('amount').at(-1).value,172.2);
+  close(curve('spent').at(-1).value,453.05);
+  close(ratio.at(-1).value,100*172.2/625.25);
+  const single=accumulated('o3','2025-06-10','2025-06-10').range.points;
+  close(cumulativeCurve(single,'ratio')[0].value,80);
+  close(cumulativeCurve(single,'spent')[0].value,2.05);
+});
+test('both money curves follow currency and calls, with no ratio for zero budget or points after a cutoff',()=>{
+  const curves=(currency,calls)=>{
+    modelPrices.configure({cny_per_usd:7},currency);
+    const {points}=accumulated('deepseek-v4-pro','2026-04-01','2026-08-31',{...workload,calls}).range;
+    return Object.fromEntries(['amount','spent','ratio'].map(k=>[k,cumulativeCurve(points,k)]));
+  };
+  const usd=curves('USD',100),cny=curves('CNY',200),zero=curves('USD',0);
+  for(const k of ['amount','spent','ratio']){
+    assert.equal(usd[k][0].day,'2026-04-24');
+    assert.equal(usd[k].at(-1).day,'2026-08-16');
+    assert.equal(cny[k].length,usd[k].length);
+    cny[k].forEach((p,i)=>close(p.value,usd[k][i].value*(k==='ratio'?1:14)));
+  }
+  assert.equal(zero.ratio.length,0);
+  for(const k of ['amount','spent'])assert.ok(zero[k].length&&zero[k].every(p=>p.value===0));
+});
+test('overlaid scales share zero for negative savings, constant values and different scales',()=>{
+  for(const [money,pct] of [[[0,0],[]],[[1,-8,240],[-250,75]],[[1e-6,2e-7],[0,25]],[[2020,-20],[-2,8]]]){
+    const [a,b]=cumulativeAxes(money,pct);
+    assert.equal(a.ticks.length,b.ticks.length);
+    assert.equal(a.ticks.indexOf(0),b.ticks.indexOf(0));
+    close(a.min/(a.max-a.min),b.min/(b.max-b.min));
+    for(const [axis,values] of [[a,money],[b,pct]]){
+      assert.ok(axis.max>axis.min);
+      assert.ok(values.every(n=>n>=axis.min&&n<=axis.max));
+    }
+  }
+});
+test('cumulative metric and dates survive sharing, old and invalid links use the amount',()=>{
+  for(const by of ['amount','ratio','spent','all','invalid']){
+    priceTrends.restore(new URLSearchParams('chart=cost&mode=cumulative&by='+by+'&from=2025-05-01&to=2025-06-30&hide=o3&pick=o3:0:标准'));
+    const q=new URLSearchParams(priceTrends.params(ids));
+    assert.equal(q.get('mode'),'cumulative');
+    assert.equal(q.get('by')||'amount',by==='invalid'?'amount':by);
+    assert.equal(q.get('from'),'2025-05-01');
+    assert.equal(q.get('to'),'2025-06-30');
+    assert.equal(q.get('hide'),'o3');
+    assert.equal(q.get('pick'),'o3:0:标准');
+    priceTrends.setFees(false);
+    assert.ok(!new URLSearchParams(priceTrends.params(ids)).has('by'));
+  }
 });

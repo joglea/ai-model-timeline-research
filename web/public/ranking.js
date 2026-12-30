@@ -59,13 +59,6 @@ function rankingRows(catalog,asOf,filters,usage,convert){
   }
   return result;
 }
-function cumulativeValue(t,key){
-  if(key==='spent')return t.spent;
-  if(key!=='ratio')return t.saved;
-  // Ignore floating-point noise from the FX conversion when assigning ties.
-  const ratio=totalPct(t);
-  return ratio===null?null:Number(ratio.toPrecision(13));
-}
 function rankChanges(rows,period,field='drop',direction='desc'){
   const visible=rows.filter(t=>t.windows[period]).map(t=>{
     const selected=t.windows[period];
@@ -172,7 +165,7 @@ const modelRanking=(()=>{
     const fees=feeMetric(state.metric);
     q.set('chart',fees?'cost':'price');
     if(isCumulative()){
-      q.set('mode','cumulative');q.set('from',dates.from);q.set('to',dates.to);
+      q.set('mode','cumulative');q.set('by',state.by);q.set('from',dates.from);q.set('to',dates.to);
       if(!modelPrices.currency())q.set('unit',state.native+'-fee');
     }else if(fees)q.set('cycle',state.cycle);
     else q.set('metric',state.metric);

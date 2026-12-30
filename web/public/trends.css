@@ -34,6 +34,12 @@
 .tc-zero{stroke-dasharray:none;stroke:var(--quiet);opacity:.5}
 .tc-line{fill:none;stroke:currentColor;stroke-linecap:round;stroke-linejoin:round;stroke-width:2.5}
 .tc-dash{stroke-dasharray:5 5;stroke-width:1.8}
+.tc-line.tc-spent{stroke-dasharray:8 5;stroke-width:2.2}
+.tc-line.tc-ratio{stroke-dasharray:1 5;stroke-width:2.8}
+.tc-styles,.tc-styles span{display:flex;align-items:center}
+.tc-styles{flex-wrap:wrap;gap:5px 20px;margin:0 var(--pad) 14px;color:var(--sub);font-size:12px}
+.tc-styles span{gap:6px}
+.tc-top .tc-tabs button{font-size:12px;padding-inline:10px}
 .tc-plot circle{fill:currentColor;stroke:var(--panel);stroke-width:1.6}
 .tc-guide path{stroke:var(--quiet);stroke-dasharray:4 3}
 .tc-tip{position:absolute;z-index:3;width:min(355px,100%);padding:12px 14px;font-size:12px;color:var(--ink);border:1px solid var(--border);border-radius:11px;box-shadow:0 6px 24px #19375820;background:var(--panel);pointer-events:none}
@@ -68,8 +74,13 @@
 .tc-length{margin-left:auto}
 .tc-outside{grid-column:2/-1;color:var(--quiet)}
 .tc-narrow .tc-outside{grid-column:3}
-.tc-sum .tc-row{grid-template-columns:minmax(0,1.38fr) minmax(0,1.58fr) repeat(3,minmax(0,1fr)) 26px}
-.tc-sum .tc-row>:nth-child(5){font-weight:650}
+.tc-sum .tc-row{grid-template-columns:minmax(0,1.45fr) minmax(0,1.62fr) repeat(3,minmax(0,1fr)) minmax(0,.85fr) 26px;gap:10px}
+.tc-sum .tc-total{padding:7px 4px;border-radius:7px;text-align:right}
+.tc-sum .tc-head .tc-total{padding-block:2px}
+.tc-sum .tc-total small{display:none}
+.tc-sum .tc-chosen{background:var(--pale);color:var(--blue);font-weight:650}
+.tc-fees .tc-chosen{font-weight:700}
+.tc-fees .tc-chosen:not(.tc-pct){color:var(--blue)}
 .tc-saved .tc-row{grid-template-columns:minmax(0,1.3fr) minmax(0,1.1fr) repeat(2,minmax(0,.92fr)) minmax(0,2.55fr) 26px;gap:12px}
 .tc-saved-values{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:3px;text-align:right;align-items:stretch}
 .tc-saved-values>div{padding:7px 5px;border-radius:7px}
@@ -93,6 +104,10 @@
 .tc-empty{padding:52px 16px;text-align:center;color:var(--sub);font-size:14px}
 .tc-empty button{margin:6px}
 @media(max-width:960px){
+ .tc-sum .tc-row{font-size:12px;gap:6px}
+ .tc-sum .tc-head{font-size:11px}
+ .tc-top .tc-tabs{order:1;width:100%}
+ .tc-top .tc-tabs button{flex:1;justify-content:center}
  .tc-saved .tc-row{font-size:12px;gap:7px}
  .tc-saved-values>div{padding-inline:2px}
  .ph-view #toolbar{flex-wrap:wrap}
@@ -101,7 +116,10 @@
  .tc-row{gap:9px}
 }
 @media(max-width:800px){
- .tc-sum .tc-row:not(.tc-head){grid-template-columns:repeat(3,minmax(0,1fr))}
+ .tc-sum .tc-row:not(.tc-head){grid-template-columns:repeat(2,minmax(0,1fr))}
+ .tc-sum .tc-total{text-align:center}
+ .tc-sum .tc-total small{display:block}
+ .tc-sum .tc-total:not(.tc-chosen){background:var(--soft)}
  .tc-dates{gap:9px;display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}
  .tc-dates label:not(.ph-select){flex-direction:column;gap:4px;align-items:stretch;grid-row:1;min-width:0}
  .tc-dates .category{justify-content:center}
@@ -139,6 +157,12 @@
  .tc-row small{font-size:10px}
  .tc-plot text{font-size:10px}
  .mc-views .icon{display:none}
+}
+@media(max-width:450px){
+ .tc-top .tc-tabs{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}
+ .tc-styles{gap:4px 9px;font-size:10px}
+ .tc-styles span{gap:3px}
+ .tc-styles svg{width:17px}
 }
 @media(max-width:390px){
  .tc-board .fx-strip .tc-tabs button{font-size:11px}

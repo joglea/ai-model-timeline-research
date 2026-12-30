@@ -85,6 +85,49 @@ function intervalAsOf(points,day){
     spent:p.totals.spent+p.dailyCost*n,saved:p.totals.saved+p.savings.daily*n}};
 }
 
+const cumulativeMetrics={amount:'累计节省金额',ratio:'累计节省比例',spent:'累计调用总费用',all:'三项同图'};
+function cumulativeValue(t,key){
+  if(key==='spent')return t.spent;
+  if(key!=='ratio')return t.saved;
+  // Ignore floating-point noise from the FX conversion when assigning ties.
+  const ratio=totalPct(t);
+  return ratio===null?null:Number(ratio.toPrecision(13));
+}
+
+// Monetary totals are linear while a tariff is unchanged. A ratio of running totals
+// can curve between changes, so include each intermediate day when it varies.
+function cumulativeCurve(points,key){
+  const curve=[];
+  for(const [i,p] of points.entries()){
+    const value=cumulativeValue(p.totals,key);
+    if(value===null)continue;
+    const prev=points[i-1],last=i===points.length-1;
+    if(key==='ratio'&&prev&&prev.quoteDay===p.quoteDay&&value!==curve.at(-1)?.value){
+      const end=Date.parse(p.day);
+      for(let ms=Date.parse(prev.day)+dayMs;ms<end;ms+=dayMs){
+        const day=calendarDay(ms);
+        const ratio=cumulativeValue(intervalAsOf(points,day).totals,key);
+        curve.push({day,value:ratio});
+      }
+    }
+    curve.push({day:p.day,value,marker:last?4.5:!prev||prev.quoteDay!==p.quoteDay?3.5:0});
+  }
+  return curve;
+}
+// A shared zero keeps negative savings below the baseline on both axes.
+function cumulativeAxes(money,ratios){
+  const amount=trendScale(money),ratio=trendScale([...ratios,100]);
+  const sides=(axis,sign)=>axis.ticks.filter(n=>n*sign>0).length;
+  const above=Math.max(sides(amount,1),sides(ratio,1));
+  const below=Math.max(sides(amount,-1),sides(ratio,-1));
+  function align(axis){
+    const step=(axis.max-axis.min)/(axis.ticks.length-1);
+    const ticks=Array.from({length:above+below+1},(_,i)=>Number(((i-below)*step).toPrecision(10)));
+    return {min:ticks[0],max:ticks.at(-1),ticks};
+  }
+  return [align(amount),align(ratio)];
+}
+
 // Derive cumulative reductions from the original quote. Windowing and currency only affect presentation.
 function trendRange(series,metric,tier,from,convert,savingsUsage=null){
   const stats=historyRange(series.days,metric,'',tier);
@@ -221,18 +264,19 @@ function trendAsOf(points,day){
 const priceTrends=(()=>{
   const iconMark='<svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 3v17h18M6 8l5 5 4-4 6 6m-5 0h5v-5"/></svg>';
   const modes={price:'历史价格',drop:'累计降幅'};
-  const settings=()=>({mode:'price',metric:'input',fees:false,cycle:'cost',period:'all',from:'',to:'',source:'all',unit:'',hidden:new Set(),picks:new Map()});
+  const settings=()=>({mode:'price',by:'amount',metric:'input',fees:false,cycle:'cost',period:'all',from:'',to:'',source:'all',unit:'',hidden:new Set(),picks:new Map()});
   let state=settings(),watch,run=0,redraw;
   const colors=['#3265ef','#039878','#e47d16','#9960e5','#d94979','#0898c1','#86871f','#bb5035'];
   const color=i=>colors[i]||'hsl('+Math.round(i*137.508%360)+' 66% 48%)';
   const example=(lookup,fees=state.fees)=>[fees?'gpt-4o':'qwen-max','o3','gemini-1-5-flash','deepseek-v4-pro'].filter(id=>lookup.has(id));
   function reset(fees=false){state={...settings(),fees};}
-  function openSavings(cycle,mode='savings'){
+  function openSavings(cycle,mode='savings',by='amount'){
     reset(true);
     state.mode=mode;
+    state.by=by;
     state.cycle=cycle;
   }
-  function resetSavings(){openSavings(state.cycle,state.mode);}
+  function resetSavings(){openSavings(state.cycle,state.mode,state.by);}
   function launchOptions(){
     const rows=modelHistory.launchRows();
     if(!rows||!apiCost.usage)return null;
@@ -260,6 +304,7 @@ const priceTrends=(()=>{
     if(q.get('chart')==='drop'||state.fees&&q.get('mode')==='drop')state.mode='drop';
     if(state.fees&&savingsMode(q.get('mode'))){
       state.mode=q.get('mode');
+      if(state.mode==='cumulative'&&Object.hasOwn(cumulativeMetrics,q.get('by')))state.by=q.get('by');
       if(validDay(q.get('from'))&&validDay(q.get('to'))){
         state.from=q.get('from');state.to=q.get('to');
       }
@@ -281,6 +326,7 @@ const priceTrends=(()=>{
     if(state.fees){
       q.set('cycle',state.cycle);
       if(state.mode!=='price')q.set('mode',state.mode);
+      if(state.mode==='cumulative'&&state.by!=='amount')q.set('by',state.by);
       if(savingsMode(state.mode)&&state.from){q.set('from',state.from);q.set('to',state.to);}
     }
     if(modelPrices.currency())q.set('currency',modelPrices.currency());
@@ -338,16 +384,27 @@ const priceTrends=(()=>{
 
   const legend=t=>'<button class="tc-key" data-tc="toggle" data-val="'+esc(t.m.id)+'" aria-pressed="'+
     !state.hidden.has(t.m.id)+'" title="显示或隐藏 '+esc(t.m.name)+'">'+dot(t)+esc(t.m.name)+'</button>';
-  function totalCells(p,tip=false){
+  const totalsLabels={base:'首发价预算',spent:'累计调用总费用',amount:'累计节省金额',ratio:'累计节省比例'};
+  const activeMetric=key=>key!=='base'&&(key===state.by||state.by==='all');
+  function totalCells(p,tip=false,header=false){
     const t=p?.totals;
-    const labels={base:'按首发价',spent:'按历史价',saved:'累计节省'};
-    return Object.entries(labels).map(([k,label])=>{
-      const value=t?totalMoney(t[k],p.price.code):'—';
-      const tone=k==='saved'?(t?.saved<0?'tc-pct rise':'tc-pct cut'):'';
-      if(tip)return '<b class="'+tone+'"><span class="tc-short-label">'+label+' </span>'+value+'</b>';
-      return '<div><b class="'+tone+'">'+value+'</b><small>'+label+
-        (t&&k==='saved'&&t.base>0?' · '+percent(totalPct(t)):'')+'</small></div>';
+    return Object.entries(totalsLabels).map(([key,label])=>{
+      const chosen=activeMetric(key)?' tc-chosen':'';
+      if(header)return '<div class="tc-total'+chosen+'">'+label+'</div>';
+      const value=t?(key==='base'?t.base:cumulativeValue(t,key)):null;
+      const text=value==null?'—':key==='ratio'?percent(value):totalMoney(value,p.price.code);
+      const tone=(key==='ratio'||key==='amount')&&value?(value<0?' rise':' cut'):'';
+      if(tip){
+        if(key==='ratio')return '<span class="tc-pct'+tone+chosen+'">'+text+'</span>';
+        const short={base:'首发价预算',spent:'调用总费用',amount:'节省金额'};
+        return '<b class="tc-total'+(tone?' tc-pct'+tone:'')+chosen+'"><span class="tc-short-label">'+short[key]+' </span>'+text+'</b>';
+      }
+      return '<div class="tc-total'+chosen+'"><b class="'+(tone?'tc-pct'+tone:'')+'">'+text+'</b><small>'+label+'</small></div>';
     }).join('');
+  }
+  function lineKey(){
+    return '<div class="tc-styles">'+[['amount','节省金额 · 左轴'],['spent','调用总费用 · 左轴'],['ratio','节省比例 · 右轴']].map(([key,label])=>
+      '<span><svg width="24" height="10" aria-hidden="true"><path class="tc-line tc-'+key+'" d="M2 5H22"/></svg>'+label+'</span>').join('')+'</div>';
   }
   function detail(t,i){
     const {m,range:r,pick,choices}=t;
@@ -399,6 +456,7 @@ const priceTrends=(()=>{
     function draw(){
       watch?.disconnect();
       const fees=state.fees,saving=savingsMode(state.mode),cumulative=state.mode==='cumulative';
+      const ratio=cumulative&&state.by==='ratio',mixed=cumulative&&state.by==='all';
       const interval=cumulative||saving&&!!state.from;
       const preset=periodStart(state.period,data.latestDay);
       const raw=models.map(m=>fees?feeTrendLine(m,byId.get(m.id),state,interval?'':preset,modelPrices.price,apiCost.usage):
@@ -413,33 +471,38 @@ const priceTrends=(()=>{
       const {keys,selected,entries}=trendGroups(lines,state.mode,state.unit);
       if(state.unit)state.unit=selected||'';
       const units=fees?{'USD-fee':'美元','CNY-fee':'人民币',fee:''}:drop?billingUnits:listUnits;
-      rows=entries.map((e,i)=>({...e,color:color(i)}));
+      rows=entries.map((e,i)=>({...e,color:color(i),
+        message:e.message||(ratio&&e.range?.last.totals.base===0?'首发价预算为零':'')}));
       const eligible=rows.filter(t=>!t.message);
       const active=eligible.filter(t=>!state.hidden.has(t.m.id));
       const otherUnits=keys.length>1;
-      const display=selected?units[selected]:'';
-      const title=(cumulative?'较首发价累计节省':saving?'较首发价'+costPeriods[state.cycle].slice(0,2)+'节省':fees?costPeriods[state.cycle]:historyMetrics[state.metric])+
+      const display=selected&&!ratio?units[selected]:'';
+      const title=(cumulative?(mixed?'区间累计对比':cumulativeMetrics[state.by]):saving?'较首发价'+costPeriods[state.cycle].slice(0,2)+'节省':fees?costPeriods[state.cycle]:historyMetrics[state.metric])+
         (drop?'累计降幅':'')+(display?' · '+display:'');
       const filters=(fees?'':group('metric','报价类型',historyMetrics))+'<div class="tc-filters">'+
         (otherUnits?select('unit','计费单位',Object.fromEntries(keys.map(k=>[k,units[k]])),selected):'')+
         select('source','报价来源',modelHistory.sources,state.source)+(saving?'':select('period','时间范围',modelHistory.periods,state.period))+'</div>';
       const noPlot=dateError?empty('请重新选择日期。'):fees&&!apiCost.usage?empty('请先修正上方的用量设置。'):
+        ratio&&rows.some(t=>t.message==='首发价预算为零')&&!eligible.length?empty('首发价预算为零，无法计算累计节省比例。请检查用量、调用次数或报价档位。'):
         eligible.length?empty('已隐藏所有曲线','<button class="category" data-tc="show">全部显示</button>'):
         empty(saving?'当前筛选下没有可用的同档首发价或区间报价，请调整来源、时间或选择有首发价的模型。':
           drop?'暂无可计算降幅的记录。需要至少两次同档报价，且基准价大于零。':'没有符合条件的报价，请切换报价类型、来源或时间范围。',
           '<button class="category" data-tc="reset">重置筛选</button>'+demo());
       const controls=group('mode','走势指标',fees?{price:'调用费用',drop:'累计降幅',savings:'节省金额',cumulative:'累计节省'}:modes);
-      const explanation=cumulative?'从所选开始日或模型首发日中较晚的一天起算，含结束日。逐日累加同档首发费用与当日费用之差，负值表示多支出。':
+      const explanation=cumulative?'从所选开始日与模型首发日中较晚的一天起算，含结束日。累计调用总费用按每日历史报价和用量估算。'+
+        '累计节省金额 = 同期首发价预算 − 累计调用总费用。节省比例为累计节省金额占同期预算的百分比，预算为零时不绘制比例。负值表示多支出。':
         saving?'节省金额 = 同档首发费用 − 当期费用。负值表示比首发时多花的钱。缺少可比首发价的模型不绘图。':
         '按各模型同档首条可比'+(fees?'费用':'报价')+'计算累计降幅，负值表示涨价。';
       const unavailable=saving?rows.filter(t=>t.message):[];
-      const columns=cumulative?'<div>按首发价</div><div>按历史价</div><div>累计节省</div>':
+      const columns=cumulative?totalCells(null,false,true):
         '<div>'+(saving?'首发':'基准')+(fees?'费用':'价格')+'</div><div>'+(interval?'期末':'同档最近')+(fees?'费用':'报价')+'</div>'+
         (saving?savingsSummary():'<div>累计降幅</div>');
       board.innerHTML=modelPrices.strip(fees?filters+controls:controls)+
         (saving?savingsDateBar(state,from,to,data.latestDay,select):'')+
-        (fees?'':'<div class="tc-tools">'+filters+'</div>')+'<div class="tc-top"><h2>'+title+'</h2><span>已绘制 '+active.length+' / '+rows.length+' 个模型</span></div>'+
+        (fees?'':'<div class="tc-tools">'+filters+'</div>')+'<div class="tc-top"><h2>'+title+'</h2>'+
+        (cumulative?group('by','区间累计指标',cumulativeMetrics):'')+'<span>已绘制 '+active.length+' / '+rows.length+' 个模型</span></div>'+
         '<div class="tc-keys">'+eligible.map(legend).join('')+'</div>'+
+        (mixed&&active.length?lineKey():'')+
         (unavailable.length&&active.length?'<div class="tc-skipped">未绘制 · '+unavailable.map(t=>esc(t.m.name)+'（'+esc(t.message)+'）').join('、')+'</div>':'')+
         (active.length?'<div class="tc-plot"></div>':noPlot)+
         '<div class="tc-note">'+explanation+
@@ -501,23 +564,34 @@ const priceTrends=(()=>{
     const days=interval?null:[...new Set(series.flatMap(points=>points.map(p=>p.day)))].sort();
     const start=Date.parse(interval?interval.from:days[0]),end=Date.parse(interval?interval.to:days.at(-1));
     const lastIndex=interval?(end-start)/dayMs:days.length-1;
-    const value=p=>cumulative?p.totals.saved:saving?p.savings[state.cycle]:drop?p.drop:p.price.amount;
-    const scale=trendScale(series.flatMap(points=>points.map(value)));
-    const tick=n=>n.toLocaleString('en-US',{maximumSignificantDigits:6,useGrouping:false})+(drop?'%':'');
-    const labels=scale.ticks.map(tick);
+    const mixed=cumulative&&state.by==='all',percentAxis=drop||cumulative&&state.by==='ratio';
+    const keys=mixed?['spent','amount','ratio']:[state.by];
+    const curves=cumulative?series.map(points=>keys.map(key=>({key,samples:cumulativeCurve(points,key)}))):null;
+    const value=p=>saving?p.savings[state.cycle]:drop?p.drop:p.price.amount;
+    const values=series.flatMap(points=>points.map(p=>cumulative?p.totals:value(p)));
+    const [scale,second]=mixed?
+      cumulativeAxes(values.flatMap(t=>[t.spent,t.saved]),values.map(totalPct).filter(n=>n!=null)):
+      [trendScale(cumulative?values.map(t=>cumulativeValue(t,state.by)):values)];
+    const tick=n=>n.toLocaleString('en-US',{maximumSignificantDigits:6,useGrouping:false});
+    const labels=scale.ticks.map(n=>tick(n)+(percentAxis?'%':''));
+    const rightLabels=second?.ticks.map(n=>tick(n)+'%');
     const currency=rows[0].range.last.price.code.startsWith('USD-')?'$':'¥';
     let width=0;
     function paint(){
       const w=box.clientWidth;
       if(!w||width===w)return;
       width=w;
-      const h=w<500?255:310,left=Math.min(w*.3,13+7*Math.max(...labels.map(t=>t.length))+(drop?0:7));
-      const right=w-15,top=12,bottom=h-33;
+      const h=w<500?255:310,left=Math.min(w*.3,13+7*Math.max(...labels.map(t=>t.length))+(percentAxis?0:7));
+      const right=w-(mixed?Math.min(w*.25,12+7*Math.max(...rightLabels.map(t=>t.length))):15),top=12,bottom=h-33;
       const x=day=>start===end?(left+right)/2:left+(right-left)*(Date.parse(day)-start)/(end-start);
-      const y=p=>bottom-(bottom-top)*(p-scale.min)/(scale.max-scale.min);
+      const y=(p,key)=>{
+        const axis=mixed&&key==='ratio'?second:scale;
+        return bottom-(bottom-top)*(p-axis.min)/(axis.max-axis.min);
+      };
       const fmt=n=>+n.toFixed(2);
       let svg=scale.ticks.map((n,i)=>'<path class="tc-grid'+(n===0?' tc-zero':'')+'" d="M'+left+' '+fmt(y(n))+'H'+right+'"/>'+
-        '<text x="'+(left-9)+'" y="'+fmt(y(n)+4)+'" text-anchor="end">'+(drop?'':currency)+labels[i]+'</text>').join('');
+        '<text x="'+(left-9)+'" y="'+fmt(y(n)+4)+'" text-anchor="end">'+(percentAxis?'':currency)+labels[i]+'</text>'+
+        (mixed?'<text x="'+(right+9)+'" y="'+fmt(y(n)+4)+'">'+rightLabels[i]+'</text>':'')).join('');
       const intervals=start===end?0:Math.max(1,Math.min(7,Math.floor((right-left)/105),(end-start)/86400000));
       for(let i=0;i<=intervals;i++){
         const d=new Date(start+(end-start)*i/(intervals||1)).toISOString().slice(0,10);
@@ -525,6 +599,19 @@ const priceTrends=(()=>{
         svg+='<text x="'+fmt(x(d))+'" y="'+(h-8)+'" text-anchor="'+anchor+'">'+toDate(d)+'</text>';
       }
       rows.forEach(({color},j)=>{
+        if(cumulative){
+          for(const {key,samples} of curves[j]){
+            if(!samples.length)continue;
+            let line='',markers='';
+            for(const p of samples){
+              const px=fmt(x(p.day)),py=fmt(y(p.value,key));
+              line+=(line?'L':'M')+px+' '+py;
+              if(p.marker)markers+='<circle cx="'+px+'" cy="'+py+'" r="'+p.marker+'"/>';
+            }
+            svg+='<g style="color:'+color+'"><path class="tc-line'+(mixed?' tc-'+key:'')+'" d="'+line+'"/>'+markers+'</g>';
+          }
+          return;
+        }
         const points=series[j];
         let line='',gaps='',markers='';
         points.forEach((p,i)=>{
@@ -532,8 +619,7 @@ const priceTrends=(()=>{
           if(prev){
             const move='M'+fmt(x(prev.day))+' '+fmt(y(value(prev)));
             const event=p.rev.kind&&!['directory','capture'].includes(p.rev.kind);
-            if(cumulative)line+=move+'L'+px+' '+py;
-            else if(interval||event||Date.parse(p.day)-Date.parse(prev.day)===dayMs)line+=move+'H'+px+'V'+py;
+            if(interval||event||Date.parse(p.day)-Date.parse(prev.day)===dayMs)line+=move+'H'+px+'V'+py;
             else gaps+=move+'L'+px+' '+py;
           }
           if(i===0||i===points.length-1||(interval?p.quoteDay!==prev.quoteDay:value(p)!==value(prev)||points.length<12))
@@ -549,7 +635,7 @@ const priceTrends=(()=>{
       }
       box.tabIndex=0;
       box.setAttribute('role','slider');
-      box.setAttribute('aria-label',(cumulative?'累计节省金额':saving?'较首发价节省金额':'历史报价日期')+'，使用左右方向键查看');
+      box.setAttribute('aria-label',(cumulative?cumulativeMetrics[state.by]:saving?'较首发价节省金额':'历史报价日期')+'，使用左右方向键查看');
       box.setAttribute('aria-valuemin','0');
       box.setAttribute('aria-valuemax',lastIndex);
       let index=lastIndex;
@@ -561,20 +647,28 @@ const priceTrends=(()=>{
           const point=interval?intervalAsOf(series[j],date):trendAsOf(series[j],date);
           if(!point)return interval?'<div><span>'+dot(r)+esc(r.m.name)+'</span><span class="tc-outside">'+
             (date<series[j][0].day?'尚未发布':'已改分时计价')+'</span></div>':'';
-          if(point.day===date)mark+='<circle style="color:'+r.color+'" cx="'+pos+'" cy="'+fmt(y(value(point)))+'" r="5"/>';
+          if(point.day===date)for(const key of keys){
+            const n=cumulative?cumulativeValue(point.totals,key):value(point);
+            if(n!=null)mark+='<circle style="color:'+r.color+'" cx="'+pos+'" cy="'+fmt(y(n,key))+'" r="5"/>';
+          }
           const fallback=point.rate.cost?.fallback?' · 按普通价':saving&&r.range.initial.rate.cost.fallback?' · 首发按普通价':'';
           const model=esc(r.m.name)+'<small>'+(cumulative?point.totals.days+' 天':toDate(point.quoteDay||point.day))+fallback+'</small>';
-          if(cumulative)return '<div><span>'+dot(r)+model+'</span>'+totalCells(point,true)+reduction(totalPct(point.totals))+'</div>';
+          if(cumulative)return '<div><span>'+dot(r)+model+'</span>'+totalCells(point,true)+'</div>';
           if(state.fees)return '<div><span>'+dot(r)+model+'</span>'+feeTipCells(point)+reduction(point.drop)+'</div>';
           return '<div>'+dot(r)+'<span>'+model+'</span><b>'+money(point.price)+'</b>'+reduction(point.drop)+'</div>';
         });
         box.setAttribute('aria-valuenow',index);
-        const head=cumulative?'<strong>截至 '+toDate(date)+' 的区间累计金额</strong><div class="tc-tip-head"><span>模型 / 计入天数</span><b>按首发价</b><b>按历史价</b><b>累计节省</b><span>节省比例</span></div>':
+        const head=cumulative?'<strong>截至 '+toDate(date)+' · '+(mixed?'区间累计对比':cumulativeMetrics[state.by])+'</strong><div class="tc-tip-head"><span>模型 / 计入天数</span><b>首发价预算</b><b>调用总费用</b><b>节省金额</b><span>节省比例</span></div>':
           state.fees?'<strong>截至 '+toDate(date)+(saving?' 较首发价节省金额':' 的费用估算')+'</strong>'+
           '<div class="tc-tip-head"><span>模型 / 报价日期</span>'+feeTipCells()+'<span>'+(saving?'较首发降幅':'累计降幅')+'</span></div>':
           '<strong>'+toDate(date)+' 及此前最近报价</strong>';
         tip.innerHTML=head+items.join('');
-        box.setAttribute('aria-valuetext',tip.textContent);
+        // Keep adjacent currency and percentage values distinct for screen readers.
+        const spoken=cumulative?[tip.firstElementChild.textContent,...Array.from(tip.children).slice(2).map(row=>
+          Array.from(row.children,(cell,i)=>(i===4?'节省比例 ':'')+
+            (i===0?Array.from(cell.childNodes,n=>n.textContent).filter(Boolean).join('，'):cell.textContent)).join('，')
+        )].join('。'):tip.textContent;
+        box.setAttribute('aria-valuetext',spoken);
         if(!visible)return;
         guide.innerHTML=mark;tip.hidden=false;
         tip.style.left=Math.max(0,Math.min(w-tip.offsetWidth,pos>w/2?pos-tip.offsetWidth-14:pos+14))+'px';
