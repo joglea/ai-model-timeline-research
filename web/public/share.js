@@ -115,7 +115,7 @@ const modelShare=(()=>{
         link.href=url;link.textContent=url;
         address.hidden=tools.hidden=false;
         native.hidden=!navigator.canShare?.({files:[file]});
-        pages.innerHTML='<span>'+esc(report.title)+' · 1600 × 800</span>'+(report.pages>1?
+        pages.innerHTML='<span>'+esc(report.title)+' · 1600 × 800</span><button class="sr-jump" data-nav="shares">分享记录</button>'+(report.pages>1?
           '<button data-turn="-1" aria-label="上一张">'+icon('arrow-left')+'</button><b>'+(page+1)+' / '+report.pages+'</b>'+
           '<button data-turn="1" aria-label="下一张">'+icon('arrow-right')+'</button>':'');
         status('');

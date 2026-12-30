@@ -111,7 +111,7 @@ function scan(image,width=1600){
   return code.data;
 }
 
-test('every generated PNG includes exactly the permanent page URL at full and half resolution',async()=>{
+test('PNG QR uses the permanent short code and adds scan attribution at full and half size',async()=>{
   for(const [hash,page] of [[models,0],[models+'&chart=price',0],[mixed,1],[rank,1],['#prices?model=o3',0]]){
     const {png,title,shortKey,route}=await render(snapshot,hash,page);
     assert.equal(route,hash);
@@ -122,7 +122,7 @@ test('every generated PNG includes exactly the permanent page URL at full and ha
     assert.equal(png.readUInt32BE(20),800);
     assert.ok(png.length>20000&&png.length<4000000);
     const image=await loadImage(png);
-    for(const width of [1600,800])assert.equal(scan(image,width),modelCards.site+'/s/'+shortKey);
+    for(const width of [1600,800])assert.equal(scan(image,width),modelCards.site+'/s/'+shortKey+'?qr=1');
   }
 });
 
@@ -134,6 +134,7 @@ test('identical data reuses the URL, while other pages and options get independe
   assert.equal(second.route,hash);
   assert.equal(new URLSearchParams(first.route.split('?')[1]).getAll('pick').length,2);
   assert.notEqual(first.shortKey,second.shortKey);
+  assert.notEqual(first.shortKey,(await render(snapshot,hash,0,'another-browser')).shortKey);
   assert.equal((await render(snapshot,hash,0)).shortKey,first.shortKey);
   assert.notEqual((await render(snapshot,hash.replace('USD','CNY'),0)).shortKey,first.shortKey);
   const hidden=models+'&chart=price&metric=output&hide=o3&source=events';
@@ -156,10 +157,10 @@ test('leaderboard link restores the corresponding table page and retains search 
   assert.equal((await render(snapshot,filtered,0)).route,filtered);
 });
 
-test('long selections have the same short link format without any URL parameters',async()=>{
+test('long selections keep the same short format with only the QR marker',async()=>{
   const long='#models?ids='+snapshot.models.slice(0,80).map(m=>m.id).join(',')+usage;
   const {png,shortKey,route}=await render(snapshot,long,0);
   assert.equal(route,long);
   assert.match(shortKey,/^[A-Za-z0-9_-]{16}$/);
-  assert.equal(scan(await loadImage(png),800),modelCards.site+'/s/'+shortKey);
+  assert.equal(scan(await loadImage(png),800),modelCards.site+'/s/'+shortKey+'?qr=1');
 });

@@ -189,7 +189,7 @@ const modelCards=(()=>{
     if(report.span)text(report.span,1258,135,490,25,true,muted,'right');
     text(sub,63,209,1195,24,false,muted);
     c.restore();
-    drawCode(c,shortUrl(shortKey));
+    drawCode(c,shortUrl(shortKey)+'?qr=1');
     c.save();c.translate(0,52);
     box(47,221,1506,470,'#dbe5f5',25);box(49,223,1502,466,'#ffffff',23);
     if(kind==='matrix'){

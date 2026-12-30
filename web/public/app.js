@@ -52,6 +52,7 @@ function init(data){
   if(!db.local)try{saved=new Set(JSON.parse(localStorage.modelSaved||'[]'))}catch{}
   modelPrices.init(db.exchange);
   apiCost.init();
+  if(!snapshot)tabs.shares='分享记录';
   st.view=modelCompare.init();
   st.year=defaultYear();
   $('#stats').innerHTML='<span>收录 <b>'+db.vendors.length+'</b> 家厂商</span> · <span><b>'+db.models.length+'</b> 个模型版本</span><i></i><span class="updated">更新于 '+toDate(db.checked)+'</span>';
@@ -76,7 +77,7 @@ function filterRow(){
 function render(){
   const compare=st.view==='compare';
   $('#nav').innerHTML=Object.entries(tabs).map(([id,title])=>'<button data-nav="'+id+'" class="'+(id===st.view?'active':'')+'" '+(id===st.view?'aria-current="page"':'')+'>'+title+'</button>').join('');
-  $('h1').textContent=({timeline:'AI 模型发布年鉴',list:'模型列表',prices:'价格历史',ranking:'模型降价排行榜',compare:'厂商发布时间对比',models:'模型对比',saved:'我的收藏'})[st.view];
+  $('h1').textContent=({timeline:'AI 模型发布年鉴',list:'模型列表',prices:'价格历史',ranking:'模型降价排行榜',compare:'厂商发布时间对比',models:'模型对比',saved:'我的收藏',shares:'分享记录'})[st.view];
   $('#work').classList.toggle('compare',compare);
   $('#companies').hidden=compare||st.view==='models';
   $('#clear').hidden=!st.query;
@@ -85,7 +86,8 @@ function render(){
   const comparing=modelCompare.render();
   const listing=modelList.render();
   const ranking=modelRanking.render();
-  if(modelHistory.render()||listing||comparing||ranking)return;
+  const records=shareRecords.render();
+  if(modelHistory.render()||listing||comparing||ranking||records)return;
   filterRow();
   const q=st.query.toLowerCase().replace(/[\s._-]/g,'');
   const filtered=db.models.filter(m=>m.search.includes(q) && (st.view!=='saved'||saved.has(m.id)) && (st.cat==='全部'||st.cat===m.category) && when(m));
@@ -327,10 +329,10 @@ document.addEventListener('click',e=>{
  }
  if(!db)return;
  if(d.fx)return modelPrices.choose(d.fx);
- if(modelHistory.click(b))return;
+ if(shareRecords.click(b)||modelHistory.click(b))return;
  if(apiCost.click(b))return;
  if(modelCompare.click(b)||modelList.click(b)||modelRanking.click(b))return;
- if(d.nav){e.preventDefault();navigate(d.nav);return}
+ if(d.nav){e.preventDefault();if(modal.open)modal.close();navigate(d.nav);return}
  if(d.save)return bookmark(d.save);
  if(d.model)return detail(findModel(d.model));
  if(d.cell)return showGroup(d.cell);

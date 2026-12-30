@@ -9,6 +9,7 @@ import json
 import re
 import shutil
 import sqlite3
+import share_records
 import subprocess
 import threading
 import time
@@ -61,21 +62,19 @@ def validate(body):
     return "#"+view+("?"+query if query else ""), page
 
 
-def create(path, body, snapshot):
+def create(path, body, snapshot, owner="local"):
     route, page = validate(body)
     if not slots.acquire(blocking=False):
         raise Busy()
     try:
         now = int(time.time())
         with closing(sqlite3.connect(path, timeout=10)) as conn:
-            conn.execute("""CREATE TABLE IF NOT EXISTS cards(
-                id TEXT PRIMARY KEY, created INTEGER, route TEXT, page INTEGER,
-                title TEXT, summary TEXT, png BLOB)""")
-            conn.execute("CREATE INDEX IF NOT EXISTS card_lookup ON cards(route,page,created)")
+            share_records.setup(conn)
             # The brief render cache avoids duplicate work. It never limits a link's lifetime.
-            hit = conn.execute("""SELECT id FROM cards WHERE route=? AND page=? AND length(id)=16
-                                  AND created>? ORDER BY created DESC LIMIT 1""",
-                               (route, page, now-300)).fetchone()
+            hit = conn.execute("""SELECT c.id FROM cards c JOIN share_records r ON c.id=r.card_id
+                                  WHERE c.route=? AND c.page=? AND r.owner=? AND c.created>?
+                                  ORDER BY c.created DESC LIMIT 1""",
+                               (route, page, owner, now-300)).fetchone()
             if hit:
                 return hit[0]
             with limit_lock:
@@ -88,7 +87,7 @@ def create(path, body, snapshot):
             if shutil.disk_usage(path.parent).free < 1024**3 + path.stat().st_size:
                 raise Busy()
             # Only load trusted local JS. Request data is sent as JSON, never as code.
-            raw = json.dumps(dict(hash=route, page=page, snapshot=snapshot()), ensure_ascii=False).encode()
+            raw = json.dumps(dict(hash=route, page=page, owner=owner, snapshot=snapshot()), ensure_ascii=False).encode()
             result = subprocess.run(["node", "render-card.cjs"], cwd=Path(__file__).resolve().parent, input=raw, capture_output=True,
                                     timeout=15, creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
             if result.returncode:
@@ -108,19 +107,31 @@ def create(path, body, snapshot):
                 conn.execute("""INSERT INTO cards(id,created,route,page,title,summary,png)
                                 VALUES (?,?,?,?,?,?,?) ON CONFLICT(id) DO NOTHING""",
                              (key,now,route,page,info["title"],info["description"],png))
-                if conn.execute("SELECT route,page FROM cards WHERE id=?", (key,)).fetchone() != (route,page):
+                conn.execute("""INSERT INTO share_records(card_id,created,kind,owner,scans)
+                                VALUES(?,?,?,?,0) ON CONFLICT(card_id) DO NOTHING""",
+                             (key,now,share_records.kind(route),owner))
+                saved = conn.execute("""SELECT c.route,c.page,r.owner FROM cards c
+                                        JOIN share_records r ON r.card_id=c.id WHERE c.id=?""", (key,)).fetchone()
+                if saved != (route,page,owner):
                     raise RuntimeError("short code already assigned")
             return key
     finally:
         slots.release()
 
 
-def read(path, key, image, open_view=False, preview=False):
+def read(path, key, image, open_view=False, preview=False, visit=False, qr=False):
     if not path.exists():
         return None
     with closing(sqlite3.connect(path, timeout=5)) as conn:
         cols = "png" if image else "title,summary,route"
         row = conn.execute(f"SELECT {cols} FROM cards WHERE id=?", (key,)).fetchone()
+        if row and visit and not image and not preview:
+            try:
+                conn.execute("PRAGMA busy_timeout=750")
+                share_records.count_open(conn, key, qr)
+            except sqlite3.Error:
+                # A busy, read-only or full disk must not take a permanent URL offline.
+                pass
     if not row:
         return None
     if image:

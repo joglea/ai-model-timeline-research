@@ -1,6 +1,9 @@
 """Local ModelLog server. Python 3.10+, standard library only."""
 from contextlib import contextmanager
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from hashlib import sha256
+from urllib.parse import parse_qs
+import secrets
 from pathlib import Path
 import argparse
 import json
@@ -12,6 +15,7 @@ import exchange
 import price_log
 import price_archive
 import share_cards
+import share_records
 import subprocess
 
 ROOT = Path(__file__).resolve().parent
@@ -105,10 +109,10 @@ def webpage(snapshot=False):
         content = (PUBLIC / filename).read_text(encoding="utf-8")
         if filename == "app.js":
             content = "\n".join((PUBLIC / module).read_text(encoding="utf-8")
-                                for module in ("catalog.js", "prices.js", "cost.js", "compare.js", "list.js", "history.js", "trends.js", "ranking.js", "share-card.js", "share.js")) + "\n" + content
+                                for module in ("catalog.js", "prices.js", "cost.js", "compare.js", "list.js", "history.js", "trends.js", "ranking.js", "share-card.js", "share.js", "records.js")) + "\n" + content
         elif filename == "style.css":
             content += "\n" + "\n".join((PUBLIC / module).read_text(encoding="utf-8")
-                                       for module in ("compare.css", "list.css", "prices.css", "cost.css", "history.css", "trends.css", "ranking.css", "share.css"))
+                                       for module in ("compare.css", "list.css", "prices.css", "cost.css", "history.css", "trends.css", "ranking.css", "share.css", "records.css"))
         markup = markup.replace("{{"+filename+"}}", content)
     payload = "null"
     if snapshot:
@@ -124,13 +128,20 @@ class Handler(BaseHTTPRequestHandler):
         return (host in {f"127.0.0.1:{self.server.server_port}",f"localhost:{self.server.server_port}"}
                 and not any(k.lower().startswith(("cf-","x-forwarded-","forwarded","x-real-ip")) for k in self.headers))
 
-    def respond(self, body, mime, status=200):
+    def share_cookie(self):
+        match = re.search(r"(?:^|;\s*)__Host-ml-records=([A-Za-z0-9_-]{43})(?:;|$)", self.headers.get("Cookie",""))
+        return match[1] if match else ""
+
+    def respond(self, body, mime, status=200, share_cookie=""):
         image = mime == "image/png"
         binary = body if image else body.encode("utf-8")
         self.send_response(status)
         if not image and "gzip" in self.headers.get("Accept-Encoding","") and len(binary)>2048:
             binary=gzip.compress(binary,compresslevel=4)
             self.send_header("Content-Encoding","gzip")
+        if share_cookie:
+            self.send_header("Set-Cookie", f"__Host-ml-records={share_cookie}; Path=/; Max-Age=34560000; "
+                             "HttpOnly; Secure; SameSite=Lax")
         self.send_header("Vary","Accept-Encoding")
         self.send_header("X-Content-Type-Options","nosniff")
         self.send_header("X-Frame-Options","DENY")
@@ -146,17 +157,31 @@ class Handler(BaseHTTPRequestHandler):
         self.do_GET()
 
     def do_GET(self):
-        path = self.path.split("?")[0]
+        path, _, query = self.path.partition("?")
         if path in ("/", "/index.html"):
             self.respond(webpage(), "text/html")
         elif match := re.fullmatch(r"/(?:s/([A-Za-z0-9_-]{16})|share/([0-9a-f]{32}))(\.png)?", path):
             image = bool(match[3])
+            params = parse_qs(query)
             card = share_cards.read(CARDS, match[1] or match[2], image,
-                                    open_view=self.path.endswith("?open=1"),
-                                    preview=self.path.endswith("?preview=1"))
+                                    open_view=params.get("open")==["1"],
+                                    preview=params.get("preview")==["1"],
+                                    visit=self.command=="GET" and share_records.navigation(self.headers),
+                                    qr=params.get("qr")==["1"])
             if card is None:
                 return self.send_error(404)
             self.respond(card, "image/png" if image else "text/html")
+        elif path == "/api/share-records":
+            # Only an unproxied loopback request can list other people's shares.
+            token = self.share_cookie()
+            owner = None if self.is_local() else (sha256(token.encode()).hexdigest() if token else "")
+            try:
+                records = share_records.listing(CARDS, query, owner)
+            except ValueError:
+                return self.send_error(400)
+            except sqlite3.Error:
+                return self.send_error(503)
+            self.respond(json.dumps(records,ensure_ascii=False),"application/json")
         elif path == "/healthz":
             with connect() as db:
                 data = dict(db.execute("""SELECT (SELECT count(*) FROM vendors) vendors,
@@ -190,14 +215,16 @@ class Handler(BaseHTTPRequestHandler):
             return self.send_error(413)
         try:
             self.connection.settimeout(20)
-            key = share_cards.create(CARDS, self.rfile.read(int(size)), public_snapshot)
+            token = "" if self.is_local() else (self.share_cookie() or secrets.token_urlsafe(32))
+            owner = sha256(token.encode()).hexdigest() if token else "local"
+            key = share_cards.create(CARDS, self.rfile.read(int(size)), public_snapshot, owner)
         except share_cards.Busy:
             return self.send_error(429)
         except (ValueError, RecursionError):
             return self.send_error(400)
         except (OSError, RuntimeError, subprocess.SubprocessError, sqlite3.Error):
             return self.send_error(503)
-        self.respond(json.dumps({"url":share_cards.SITE+"/s/"+key}),"application/json")
+        self.respond(json.dumps({"url":share_cards.SITE+"/s/"+key}),"application/json",share_cookie=token)
 
     def change_bookmark(self):
         match = re.fullmatch(r"/api/bookmarks/([a-zA-Z0-9-]+)", self.path)

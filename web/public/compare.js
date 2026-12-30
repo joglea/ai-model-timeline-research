@@ -150,7 +150,7 @@ const modelCompare=(()=>{
     if(!bar) {
       bar=document.createElement('aside');bar.id='mc-tray';bar.setAttribute('aria-label','已选模型');document.body.appendChild(bar);
     }
-    bar.hidden=st.view===urlName||!ids.length||examples;
+    bar.hidden=st.view===urlName||st.view==='shares'||!ids.length||examples;
     document.body.classList.toggle('has-tray',!bar.hidden);
     if(bar.hidden)return;
     bar.innerHTML='<button class="mc-tray-list" data-mc="choose" title="编辑对比清单"><span class="mc-faces">'+
