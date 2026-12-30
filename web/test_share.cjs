@@ -94,7 +94,7 @@ test('rank cards match sorted rows, filters and totals from the interactive lead
 });
 
 test('X composer receives the preview URL, attribution and encoded title without sending a post',()=>{
-  const url=modelCards.site+'/share/'+'a'.repeat(32);
+  const url=modelCards.site+'/s/'+'a'.repeat(16);
   const intent=new URL(modelShare.intent('费用 & 模型 #1',url));
   assert.equal(intent.origin+intent.pathname,'https://x.com/intent/tweet');
   assert.equal(intent.searchParams.get('url'),url);
@@ -111,53 +111,55 @@ function scan(image,width=1600){
   return code.data;
 }
 
-test('server draws full 1600 × 800 PNG images with readable view links even at half size',async()=>{
+test('every generated PNG includes exactly the permanent page URL at full and half resolution',async()=>{
   for(const [hash,page] of [[models,0],[models+'&chart=price',0],[mixed,1],[rank,1],['#prices?model=o3',0]]){
-    const {png,title}=await render(snapshot,hash,page);
+    const {png,title,shortKey,route}=await render(snapshot,hash,page);
+    assert.equal(route,hash);
+    assert.match(shortKey,/^[A-Za-z0-9_-]{16}$/);
     assert.ok(title);
     assert.equal(png.subarray(1,4).toString(),'PNG');
     assert.equal(png.readUInt32BE(16),1600);
     assert.equal(png.readUInt32BE(20),800);
     assert.ok(png.length>20000&&png.length<4000000);
     const image=await loadImage(png);
-    for(const width of [1600,800])assert.equal(scan(image,width),modelCards.site+'/'+hash);
+    for(const width of [1600,800])assert.equal(scan(image,width),modelCards.site+'/s/'+shortKey);
   }
 });
 
-test('client QR restores the full selection across cards, repeated tiers, hidden models and custom usage',async()=>{
+test('identical data reuses the URL, while other pages and options get independent immutable links',async()=>{
   const hash=mixed.replace('CNY','USD')+'&pick=o3%3A0%3A%E6%A0%87%E5%87%86&pick=gpt-4o%3A0%3A%E6%A0%87%E5%87%86';
-  const report=await build(hash);
-  assert.equal(report.pages,2);
-  for(const page of [0,1]){
-    const decoded=new URL(scan(modelCards.draw(createCanvas(1,1),report,page)));
-    assert.equal(decoded.hash,hash);
-    assert.equal(decoded.origin,modelCards.site);
-    assert.equal(new URLSearchParams(decoded.hash.split('?')[1]).getAll('pick').length,2);
-  }
+  const first=await render(snapshot,hash,0);
+  const second=await render(snapshot,hash,1);
+  assert.equal(first.route,hash);
+  assert.equal(second.route,hash);
+  assert.equal(new URLSearchParams(first.route.split('?')[1]).getAll('pick').length,2);
+  assert.notEqual(first.shortKey,second.shortKey);
+  assert.equal((await render(snapshot,hash,0)).shortKey,first.shortKey);
+  assert.notEqual((await render(snapshot,hash.replace('USD','CNY'),0)).shortKey,first.shortKey);
   const hidden=models+'&chart=price&metric=output&hide=o3&source=events';
   const chart=await build(hidden);
   assert.ok(chart.items.every(row=>row.name!=='o3'));
-  assert.equal(new URL(scan(modelCards.draw(createCanvas(1,1),chart))).hash,hidden);
+  assert.equal((await render(snapshot,hidden,0)).route,hidden);
+  assert.throws(()=>modelCards.draw(createCanvas(1,1),chart,0,''),/短链接/);
 });
 
-test('leaderboard QR navigates to the corresponding table page and retains search and sort',async()=>{
+test('leaderboard link restores the corresponding table page and retains search and sort',async()=>{
   const report=await build(rank+'&sort=desc');
-  const decoded=new URL(scan(modelCards.draw(createCanvas(1,1),report,3)));
-  assert.equal(decoded.hash,rank+'&sort=desc&page=2');
-  const q=new URLSearchParams(decoded.hash.split('?')[1]);
+  const saved=await render(snapshot,rank+'&sort=desc',3);
+  assert.equal(saved.route,rank+'&sort=desc&page=2');
+  const q=new URLSearchParams(saved.route.split('?')[1]);
   modelRanking.route(q);
   assert.equal(modelRanking.offset,15);
   assert.equal(modelCards.route(report,0),rank+'&sort=desc');
   const vendor=snapshot.models.find(m=>m.id==='gpt-4o').vendor_id;
   const filtered='#ranking?metric=input&show=all&vendor='+vendor+'&q=GPT&currency=USD';
-  const found=await build(filtered);
-  assert.equal(new URL(scan(modelCards.draw(createCanvas(1,1),found))).hash,filtered);
+  assert.equal((await render(snapshot,filtered,0)).route,filtered);
 });
 
-test('long selections use a short first-party QR and contain no third-party URL',async()=>{
+test('long selections have the same short link format without any URL parameters',async()=>{
   const long='#models?ids='+snapshot.models.slice(0,80).map(m=>m.id).join(',')+usage;
-  assert.equal(modelCards.needsLink(await build(long)),true);
-  const {png,shortKey}=await render(snapshot,long,0);
-  assert.match(shortKey,/^[0-9a-f]{32}$/);
-  assert.equal(scan(await loadImage(png),800),modelCards.site+'/share/'+shortKey+'?open=1');
+  const {png,shortKey,route}=await render(snapshot,long,0);
+  assert.equal(route,long);
+  assert.match(shortKey,/^[A-Za-z0-9_-]{16}$/);
+  assert.equal(scan(await loadImage(png),800),modelCards.site+'/s/'+shortKey);
 });

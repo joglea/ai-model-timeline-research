@@ -5,7 +5,7 @@
 const fs=require('node:fs');
 const path=require('node:path');
 const vm=require('node:vm');
-const {randomBytes}=require('node:crypto');
+const {createHash}=require('node:crypto');
 const {createCanvas}=require('@napi-rs/canvas');
 const modules=['catalog','prices','cost','list','history','trends','ranking','qrcode','share-card'];
 const source=modules.map(name=>fs.readFileSync(path.join(__dirname,'public',name+'.js'),'utf8')).join('\n');
@@ -20,15 +20,19 @@ async function render(snapshot,hash,page){
   if(view==='models'&&q.has('chart'))api.priceTrends.restore(q);
   if(q.has('in')&&q.has('out'))api.apiCost.restore({input:q.get('in'),output:q.get('out'),calls:q.get('calls'),hitRate:q.get('hit')});
   const report=await api.modelCards.build(hash);
-  const shortKey=api.modelCards.needsLink(report)?randomBytes(16).toString('hex'):'';
+  const route=api.modelCards.route(report,page);
+  // Bind a permanent address to this selection, image page and data snapshot.
+  // Keep the short code independent of PNG encoding, platform fonts and render time.
+  report.hash=route;
+  const shortKey=createHash('sha256').update(JSON.stringify([1,page,report])).digest('base64url').slice(0,16);
   const canvas=api.modelCards.draw(createCanvas(1600,800),report,page,shortKey);
-  return {title:report.title,description:report.sub,shortKey,png:canvas.toBuffer('image/png')};
+  return {title:report.title,description:report.sub,shortKey,route,png:canvas.toBuffer('image/png')};
 }
 module.exports={render};
 if(require.main===module){
   const {snapshot,hash,page}=JSON.parse(fs.readFileSync(0,'utf8'));
-  render(snapshot,hash,page).then(({title,description,shortKey,png})=>{
-    process.stdout.write(JSON.stringify({title,description,shortKey})+'\n');
+  render(snapshot,hash,page).then(({title,description,shortKey,route,png})=>{
+    process.stdout.write(JSON.stringify({title,description,shortKey,route})+'\n');
     process.stdout.write(png);
   }).catch(e=>{console.error(e.message);process.exitCode=1;});
 }

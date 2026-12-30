@@ -1,19 +1,21 @@
-"""Public, immutable ModelLog previews. Only a view selection is accepted."""
+"""Permanent share records. The route and image page are the saved configuration.
+Existing /share links use the original rows unchanged, including their original PNGs.
+"""
 from collections import deque
 from contextlib import closing
-from hashlib import sha256
 from html import escape
 from pathlib import Path
 import json
 import re
+import shutil
 import sqlite3
 import subprocess
 import threading
 import time
-from urllib.parse import parse_qsl
+from urllib.parse import parse_qsl, urlencode
 
 SITE = "https://modellog.xai-router.com"
-LIFETIME = 90 * 86400
+SHORT_KEY = re.compile(r"[A-Za-z0-9_-]{16}")
 MAX_REQUEST = 65536
 slots = threading.BoundedSemaphore(2)
 recent = deque()
@@ -43,7 +45,8 @@ def validate(body):
         raise ValueError("invalid view")
     allowed = set((fields[view]+" in out hit calls currency").split())
     params = {}
-    for k, v in parse_qsl(query, keep_blank_values=True, max_num_fields=800):
+    pairs = parse_qsl(query, keep_blank_values=True, max_num_fields=800, errors="strict")
+    for k, v in pairs:
         if k not in allowed or (k != 'pick' and k in params):
             raise ValueError("invalid parameter")
         if len(v) > (MAX_REQUEST if k in ("ids","hide") else 180) or any(ord(c)<32 for c in v):
@@ -53,7 +56,9 @@ def validate(body):
         raise ValueError("missing models")
     if view == "prices" and not params.get("model"):
         raise ValueError("missing model")
-    return route, page
+    # Stable ordering preserves repeated tariff choices and the user's model order.
+    query = urlencode(sorted(pairs, key=lambda item: item[0]))
+    return "#"+view+("?"+query if query else ""), page
 
 
 def create(path, body, snapshot):
@@ -67,7 +72,9 @@ def create(path, body, snapshot):
                 id TEXT PRIMARY KEY, created INTEGER, route TEXT, page INTEGER,
                 title TEXT, summary TEXT, png BLOB)""")
             conn.execute("CREATE INDEX IF NOT EXISTS card_lookup ON cards(route,page,created)")
-            hit = conn.execute("SELECT id FROM cards WHERE route=? AND page=? AND created>? ORDER BY created DESC LIMIT 1",
+            # The brief render cache avoids duplicate work. It never limits a link's lifetime.
+            hit = conn.execute("""SELECT id FROM cards WHERE route=? AND page=? AND length(id)=16
+                                  AND created>? ORDER BY created DESC LIMIT 1""",
                                (route, page, now-300)).fetchone()
             if hit:
                 return hit[0]
@@ -77,6 +84,9 @@ def create(path, body, snapshot):
                 if len(recent) >= 60:
                     raise Busy()
                 recent.append(now)
+            # Stop accepting new images before disk exhaustion. Never evict a published share.
+            if shutil.disk_usage(path.parent).free < 1024**3 + path.stat().st_size:
+                raise Busy()
             # Only load trusted local JS. Request data is sent as JSON, never as code.
             raw = json.dumps(dict(hash=route, page=page, snapshot=snapshot()), ensure_ascii=False).encode()
             result = subprocess.run(["node", "render-card.cjs"], cwd=Path(__file__).resolve().parent, input=raw, capture_output=True,
@@ -89,24 +99,28 @@ def create(path, body, snapshot):
             if not png.startswith(b'\x89PNG\r\n\x1a\n') or len(png)>4_000_000:
                 raise ValueError("invalid PNG")
             info = json.loads(meta)
-            key = info.get("shortKey") or sha256(route.encode()+png).hexdigest()[:32]
+            key = info["shortKey"]
+            if not SHORT_KEY.fullmatch(key):
+                raise RuntimeError("invalid short code")
+            # The renderer maps the exported rank rows to the correct interactive page.
+            route, _ = validate(json.dumps({"hash": info["route"], "page": page}))
             with conn:
-                conn.execute("DELETE FROM cards WHERE created<?", (now-LIFETIME,))
-                if conn.execute("SELECT coalesce(sum(length(png)),0) FROM cards").fetchone()[0]+len(png)>512*1024**2:
-                    raise Busy()
-                conn.execute("INSERT OR REPLACE INTO cards VALUES (?,?,?,?,?,?,?)",
+                conn.execute("""INSERT INTO cards(id,created,route,page,title,summary,png)
+                                VALUES (?,?,?,?,?,?,?) ON CONFLICT(id) DO NOTHING""",
                              (key,now,route,page,info["title"],info["description"],png))
+                if conn.execute("SELECT route,page FROM cards WHERE id=?", (key,)).fetchone() != (route,page):
+                    raise RuntimeError("short code already assigned")
             return key
     finally:
         slots.release()
 
 
-def read(path, key, image, open_view=False):
+def read(path, key, image, open_view=False, preview=False):
     if not path.exists():
         return None
     with closing(sqlite3.connect(path, timeout=5)) as conn:
         cols = "png" if image else "title,summary,route"
-        row = conn.execute(f"SELECT {cols} FROM cards WHERE id=? AND created>=?",(key,int(time.time())-LIFETIME)).fetchone()
+        row = conn.execute(f"SELECT {cols} FROM cards WHERE id=?", (key,)).fetchone()
     if not row:
         return None
     if image:
@@ -117,7 +131,12 @@ def read(path, key, image, open_view=False):
         return (f'<!doctype html><html lang="zh-CN"><meta charset="utf-8">'
                 f'<meta http-equiv="refresh" content="0;url=/{route}">'
                 f'<title>{title} · ModelLog</title><a href="/{route}">打开交互页面</a></html>')
-    url = SITE+"/share/"+key
+    short = bool(SHORT_KEY.fullmatch(key))
+    url = SITE+("/s/" if short else "/share/")+key
+    # Link preview crawlers see the metadata. Browsers restore the interactive view.
+    # Use the already escaped anchor instead of interpolating the route into JavaScript.
+    redirect = ('<script>location.replace(document.querySelector("a.go").href)</script>'
+                if short and not preview else '')
     return f"""<!doctype html><html lang="zh-CN"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>{title} · ModelLog</title><meta name="robots" content="noindex">
@@ -134,4 +153,4 @@ footer{{display:flex;align-items:center;gap:22px;flex-wrap:wrap;margin-top:24px}
 .go{{background:#2c61f6;color:white;padding:12px 20px;border-radius:10px}}</style></head>
 <body><main><a href="/{route}"><img src="{url}.png" alt="{title}，{summary}"></a></main>
 <footer><a class="go" href="/{route}">打开交互页面</a><a href="{url}.png" download="ModelLog.png">下载 PNG</a>
-<a href="https://x.com/xxxiT_Tixxx">@xxxiT_Tixxx</a></footer></body></html>"""
+<a href="https://x.com/xxxiT_Tixxx">@xxxiT_Tixxx</a></footer>{redirect}</body></html>"""

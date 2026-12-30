@@ -369,7 +369,7 @@ const modelCompare=(()=>{
       '<button class="primary" data-mc="choose">'+svg('plus')+'添加模型</button>'+
       (n?'<span class="mc-summary">'+(examples?'示例组合 · ':'')+n+' 个模型 · '+new Set(models.map(m=>m.vendor_id)).size+' 家厂商</span>':'')+'</div>'+
       (n?'<div class="mc-tools">'+(n>1&&!trends?'<label class="mc-diff"><input type="checkbox" id="mc-diff" '+(differences?'checked':'')+'>只看差异</label>':'')+
-      modelShare.button()+(snapshot?'':'<button class="category" data-mc="copy">'+svg('link')+'复制链接</button>')+
+      modelShare.button()+(snapshot?'':'<button class="category" data-mc="copy" title="保存当前配置并复制永久短链接">'+svg('link')+'复制链接</button>')+
       '<button data-mc="clear" class="mc-clear">清空</button></div>':'');
     if(trends){
       if((!n||!priceTrends.fees)&&$('#fee-panel'))$('#fee-panel').hidden=true;
@@ -416,14 +416,6 @@ const modelCompare=(()=>{
     tray();
     return on;
   }
-  async function copy(){
-    const url=location.href.split('#')[0]+hash();
-    try{await navigator.clipboard.writeText(url);notify('已复制对比链接');}
-    catch{
-      show('<div class="drawer-head"><h2 id="dialogtitle">复制对比链接</h2>'+closeBtn+'</div><input class="mc-fallback" aria-label="对比链接" readonly value="'+esc(url)+'">');
-      $('.mc-fallback').select();
-    }
-  }
   function click(b) {
     const d=b.dataset;
     if(d.pick){toggle(d.pick);return true;}
@@ -459,7 +451,7 @@ const modelCompare=(()=>{
         else{priceTrends.fromHistory(current,ids);trends=true;navigate(urlName);}
         break;
       }
-      case 'copy':copy();break;
+      case 'copy':modelShare.copy();break;
       case 'resetDraft':draft.clear();updatePicker();break;
       case 'apply':
         if(!draft.size)break;

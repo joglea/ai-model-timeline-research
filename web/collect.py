@@ -1,5 +1,6 @@
 """ModelLog collection. Run once with python collect.py or continuously with --daily."""
 import argparse
+from contextlib import closing
 import hashlib
 import json
 import logging
@@ -88,6 +89,21 @@ def backup():
         tmp.replace(target)
     for old in sorted(BACKUPS.glob('????-??-??.sqlite3'))[:-14]:
         old.unlink()
+    # This append-only database includes permanent images. Rotate backup copies only.
+    if server.CARDS.exists():
+        try:
+            directory=BACKUPS/'shares'
+            directory.mkdir(exist_ok=True)
+            copy=directory/target.name
+            if not copy.exists():
+                tmp=copy.with_suffix('.tmp')
+                with closing(sqlite3.connect(server.CARDS)) as src, closing(sqlite3.connect(tmp)) as dest:
+                    src.backup(dest)
+                tmp.replace(copy)
+            for old in sorted(directory.glob('????-??-??.sqlite3'))[:-2]:
+                old.unlink()
+        except (OSError,sqlite3.Error):
+            LOG.exception("Failed to back up permanent share links")
 
 def download(key):
     src=SOURCES[key]

@@ -2,7 +2,6 @@ import json
 import sqlite3
 import tempfile
 import threading
-import time
 import unittest
 from contextlib import closing
 from http.client import HTTPConnection
@@ -28,7 +27,8 @@ class ShareTests(unittest.TestCase):
             with self.subTest(request=request), self.assertRaises(ValueError):
                 share_cards.validate(json.dumps(request))
         route = "#models?ids=o3%2Cgpt-4o&chart=price&pick=o3%3A0%3Adaily&pick=gpt-4o%3A0%3Adaily"
-        self.assertEqual(share_cards.validate(json.dumps({"hash": route, "page": 0})), (route, 0))
+        self.assertEqual(share_cards.validate(json.dumps({"hash": route, "page": 0})),
+                         (route.replace("ids=o3%2Cgpt-4o&chart=price", "chart=price&ids=o3%2Cgpt-4o"), 0))
 
     def setUp(self):
         temp = tempfile.TemporaryDirectory()
@@ -67,7 +67,7 @@ class ShareTests(unittest.TestCase):
         self.assertEqual(self.request("/api/share", b"{")[0], 400)
         self.assertFalse(server.CARDS.exists())
 
-    def test_public_preview_and_expiry(self):
+    def test_permanent_share(self):
         server.initialize()
         self.start_http()
         self.assertFalse(server.public_snapshot()["local"])
@@ -76,19 +76,20 @@ class ShareTests(unittest.TestCase):
         status, _, raw = self.request("/api/share", body)
         self.assertEqual(status, 200)
         url = json.loads(raw)["url"]
-        self.assertTrue(url.startswith(share_cards.SITE + "/share/"))
+        self.assertTrue(url.startswith(share_cards.SITE + "/s/"))
         path = url.removeprefix(share_cards.SITE)
+        self.assertRegex(path, r"^/s/[A-Za-z0-9_-]{16}$")
         with patch.object(server, "public_snapshot", side_effect=AssertionError("expected cached render")):
-            self.assertEqual(self.request("/api/share", body)[2], raw)
+            reordered = b'{"hash":"#models?currency=USD&ids=o3,gpt-4o","page":0}'
+            self.assertEqual(self.request("/api/share", reordered)[2], raw)
         status, _, html = self.request(path)
         self.assertEqual(status, 200)
         self.assertIn(b"summary_large_image", html)
         self.assertIn((url+".png").encode(), html)
         self.assertIn(b"@xxxiT_Tixxx", html)
-        self.assertIn(b'#models?ids=o3%2Cgpt-4o&amp;currency=USD', html)
-        status, _, direct = self.request(path+"?open=1")
-        self.assertEqual(status, 200)
-        self.assertIn(b'content="0;url=/#models?ids=o3%2Cgpt-4o&amp;currency=USD"', direct)
+        self.assertIn(b'#models?currency=USD&amp;ids=o3%2Cgpt-4o', html)
+        self.assertIn(b'location.replace', html)
+        self.assertNotIn(b'location.replace', self.request(path+"?preview=1")[2])
         status, headers, png = self.request(path+".png")
         self.assertEqual(status, 200)
         self.assertEqual(headers["Content-Type"], "image/png")
@@ -96,10 +97,36 @@ class ShareTests(unittest.TestCase):
         status, headers, data = self.request(path+".png", method="HEAD")
         self.assertEqual((status, int(headers["Content-Length"]), data), (200, len(png), b""))
         with closing(sqlite3.connect(server.CARDS)) as conn, conn:
-            conn.execute("UPDATE cards SET created=?", (int(time.time())-share_cards.LIFETIME-1,))
-        self.assertEqual(self.request(path)[0], 404)
-        self.assertEqual(self.request(path+".png")[0], 404)
-        self.assertEqual(self.request(path+"?open=1")[0], 404)
+            conn.execute("UPDATE cards SET created=1")
+        # A new write or a repeat share must never remove or overwrite an old row.
+        self.assertEqual(self.request("/api/share", body)[2], raw)
+        self.assertEqual(self.request("/api/share", body.replace(b'USD', b'CNY'))[0], 200)
+        with closing(sqlite3.connect(server.CARDS)) as conn:
+            self.assertEqual(conn.execute("SELECT COUNT(*),min(created) FROM cards").fetchone(), (2,1))
+        with patch.object(server, "public_snapshot", side_effect=AssertionError("must read saved record")):
+            self.assertEqual(self.request(path)[2], html)
+            self.assertEqual(self.request(path+".png")[2], png)
+        self.assertEqual(self.request("/s/"+"a"*16)[0], 404)
+        self.assertEqual(self.request("/s/"+"a"*15)[0], 404)
+
+    def test_preexisting_links_and_backups(self):
+        import collect
+        server.initialize()
+        self.start_http()
+        key = "a"*32
+        path = "/share/"+key
+        with closing(sqlite3.connect(server.CARDS)) as conn, conn:
+            conn.execute("CREATE TABLE cards(id TEXT PRIMARY KEY, created INTEGER, route TEXT, page INTEGER,"
+                         "title TEXT, summary TEXT, png BLOB)")
+            conn.execute("INSERT INTO cards VALUES(?,1,'#prices?model=o3',0,'o3','history',?)",(key,b'old image'))
+        self.assertEqual(self.request("/api/share", b'{"hash":"#prices?model=o3","page":0}')[0], 200)
+        self.assertIn(b"summary_large_image", self.request(path)[2])
+        self.assertIn(b"0;url=/#prices?model=o3", self.request(path+"?open=1")[2])
+        self.assertEqual(self.request(path+".png")[2], b"old image")
+        with patch.object(collect,"BACKUPS",server.CARDS.parent/"backup"):
+            collect.backup()
+            backup, = (collect.BACKUPS/"shares").glob("*.sqlite3")
+            self.assertEqual(share_cards.read(backup,key,True), b"old image")
 
 
 if __name__ == "__main__":

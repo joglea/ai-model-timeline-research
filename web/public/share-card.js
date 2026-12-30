@@ -123,18 +123,16 @@ const modelCards=(()=>{
     else q.delete('page');
     return '#ranking'+(q.size?'?'+q:'');
   }
-  // Large selections can make the QR modules too small for a shared screenshot.
-  const needsLink=report=>report.hash.length>480;
+  function shortUrl(key){
+    if(!/^[A-Za-z0-9_-]{16}$/.test(key))throw Error('永久短链接无效。');
+    return site+'/s/'+key;
+  }
   function drawCode(c,url){
-    // Use the same first-party URL for browser downloads and public previews.
-    // Hash parameters are URL-encoded ASCII, including non-Latin search terms.
-    if(url.length>1250)throw Error('参数太长，请在在线版生成短链接二维码。');
-    const code=qrcode(0,url.length>213?'L':'M');
+    const code=qrcode(0,'Q');
     code.addData(url,'Byte');
     code.make();
     const size=code.getModuleCount();
     const step=Math.floor(260/(size+8));
-    if(step<2)throw Error('二维码内容过长，请减少模型数量或缩短搜索词。');
     const left=1422-Math.floor(size*step/2),top=136-Math.floor(size*step/2);
     c.fillStyle='#fff';
     c.beginPath();c.roundRect(1292,6,260,260,15);c.fill();
@@ -191,8 +189,7 @@ const modelCards=(()=>{
     if(report.span)text(report.span,1258,135,490,25,true,muted,'right');
     text(sub,63,209,1195,24,false,muted);
     c.restore();
-    const target=/^[0-9a-f]{32}$/.test(shortKey)?'share/'+shortKey+'?open=1':route(report,page);
-    drawCode(c,site+'/'+target);
+    drawCode(c,shortUrl(shortKey));
     c.save();c.translate(0,52);
     box(47,221,1506,470,'#dbe5f5',25);box(49,223,1502,466,'#ffffff',23);
     if(kind==='matrix'){
@@ -292,5 +289,5 @@ const modelCards=(()=>{
     text('𝕏  '+handle,1537,771,248,24,true,ink,'right');
     return canvas;
   }
-  return {build,draw,site,handle,route,needsLink};
+  return {build,draw,site,handle,route,shortUrl};
 })();

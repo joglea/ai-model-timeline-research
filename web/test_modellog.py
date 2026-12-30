@@ -17,7 +17,7 @@ class CollectorTests(unittest.TestCase):
     def setUp(self):
         d=tempfile.TemporaryDirectory()
         self.addCleanup(d.cleanup)
-        for obj, attr, path in [(server,'DATABASE','test.db'), (collect,'BACKUPS','backups')]:
+        for obj, attr, path in [(server,'DATABASE','test.db'), (server,'CARDS','shares.db'), (collect,'BACKUPS','backups')]:
             p=patch.object(obj,attr,Path(d.name)/path)
             p.start()
             self.addCleanup(p.stop)
