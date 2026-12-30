@@ -86,11 +86,16 @@ const modelCompare=(()=>{
     const [view,query]=location.hash.slice(1).split('?');
     const params=new URLSearchParams(query);
     if(view==='prices')modelHistory.route();
-    if(view==='ranking')modelRanking.route(params);
+    if(view==='ranking'){
+      modelRanking.route(params);
+      st.query=params.get('q')||'';
+      $('#query').value=st.query;
+    }
     if(view===urlName){
       if(st.view==='ranking'&&params.has('ids'))beforeRankingPreview={ids,pristine,differences};
       trends=['price','drop','cost'].includes(params.get('chart'));
       if(trends)priceTrends.restore(params);
+      else modelPrices.restoreCurrency(params.get('currency'));
     }
     priceOrder=/^(cost|daily|monthly|input|output|service):-?1$/.test(params.get('order'))?params.get('order'):'';
     if (view===urlName && params.has('ids')) {
@@ -111,7 +116,7 @@ const modelCompare=(()=>{
     }catch{}
     window.addEventListener('hashchange',()=>{
       if (modal.open)modal.close();
-      st.view=readRoute();clearFilters();render();toTop();
+      clearFilters();st.view=readRoute();render();toTop();
     });
     return readRoute();
   }
@@ -364,7 +369,7 @@ const modelCompare=(()=>{
       '<button class="primary" data-mc="choose">'+svg('plus')+'添加模型</button>'+
       (n?'<span class="mc-summary">'+(examples?'示例组合 · ':'')+n+' 个模型 · '+new Set(models.map(m=>m.vendor_id)).size+' 家厂商</span>':'')+'</div>'+
       (n?'<div class="mc-tools">'+(n>1&&!trends?'<label class="mc-diff"><input type="checkbox" id="mc-diff" '+(differences?'checked':'')+'>只看差异</label>':'')+
-      (snapshot?'':'<button class="category" data-mc="copy">'+svg('link')+'复制链接</button>')+
+      modelShare.button()+(snapshot?'':'<button class="category" data-mc="copy">'+svg('link')+'复制链接</button>')+
       '<button data-mc="clear" class="mc-clear">清空</button></div>':'');
     if(trends){
       if((!n||!priceTrends.fees)&&$('#fee-panel'))$('#fee-panel').hidden=true;
@@ -490,5 +495,5 @@ const modelCompare=(()=>{
     priceOrder=period+(priceOrder===period+':1'?':-1':':1');
     page(true);
   }
-  return {init,render:renderComparison,button,click,change,search,select,recalculate,sortCost,has:id=>ids.includes(id)};
+  return {init,render:renderComparison,button,click,change,search,select,recalculate,sortCost,hash,has:id=>ids.includes(id)};
 })();

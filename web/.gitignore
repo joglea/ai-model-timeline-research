@@ -1,6 +1,7 @@
 node_modules/
 __pycache__/
 *.sqlite3-*
+share-cards.sqlite3
 *.log
 .inspect/
 .spec-cache/

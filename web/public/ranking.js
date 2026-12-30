@@ -195,7 +195,7 @@ const modelRanking=(()=>{
     const cats=Object.fromEntries([['','全部类型'],...Object.keys(badge).map(c=>[c,c])]);
     $('#toolbar').innerHTML=buttons('metric','降价指标',metrics)+'<div class="rk-filters">'+
       select('vendor','按厂商筛选',vendors)+select('category','按模型类型筛选',cats)+
-      select('source','报价来源',modelHistory.sources)+'<button class="rk-reset" data-rank="reset">重置</button></div>';
+      select('source','报价来源',modelHistory.sources)+'<button class="rk-reset" data-rank="reset">重置</button>'+modelShare.button()+'</div>';
   }
   function amount(p){
     if(!feeMetric(state.metric))return modelPrices.amount(p.price);
@@ -289,16 +289,22 @@ const modelRanking=(()=>{
     return '<div class="rk-note">'+formula+
       (feeMetric(state.metric)?'同一用量下按各日价格估算。缺缓存价时按普通输入价估算，不含缓存写入及存储费用。':'')+'</div>';
   }
+  function selection(data,query){
+    const {catalog,latestDay}=data;
+    const fees=feeMetric(state.metric),cumulative=isCumulative();
+    const localOnly=savingsMode(state.metric)&&!modelPrices.currency();
+    const dates=cumulative?rankingDates(data,state):null;
+    const dateError=cumulative&&intervalError(dates.from,dates.to,latestDay);
+    const filters={...state,...dates,native:localOnly?state.native:'',query};
+    const rows=fees&&!apiCost.usage?[]:rankingRows(catalog,latestDay,filters,apiCost.usage,modelPrices.price);
+    return {...rankingView(rows,filters),state,dates,dateError,localOnly,rows,fees,cumulative,latestDay};
+  }
   function draw(){
     if(st.view!=='ranking'||!data)return;
-    const {catalog,latestDay}=data;
-    const fees=feeMetric(state.metric),savings=isSavings(),cumulative=isCumulative();
-    const localOnly=(savings||cumulative)&&!modelPrices.currency();
-    dates=cumulative?rankingDates(data,state):null;
-    const dateError=cumulative&&intervalError(dates.from,dates.to,latestDay);
-    const filters={...state,...dates,native:localOnly?state.native:'',query:st.query};
-    const rows=fees&&!apiCost.usage?[]:rankingRows(catalog,latestDay,filters,apiCost.usage,modelPrices.price);
-    const {order,all,entries,top,maxValue,count,cutCount,partialCount}=rankingView(rows,filters);
+    const view=selection(data,st.query);
+    dates=view.dates;
+    const savings=isSavings();
+    const {order,all,entries,top,maxValue,count,cutCount,partialCount,dateError,localOnly,rows,fees,cumulative,latestDay}=view;
     const pages=Math.ceil(entries.length/pageSize);
     page=Math.max(1,Math.min(pages,page));
     if(fees)apiCost.panel(count,state.cycle,null,savings||cumulative?state.metric:true);
@@ -419,5 +425,5 @@ const modelRanking=(()=>{
     else if(cycle)state.cycle=cycle;
     page=1;draw();
   }
-  return {render,route,click,change,recalculate,openSavings};
+  return {render,route,click,change,recalculate,openSavings,selection,get offset(){return (page-1)*pageSize;}};
 })();

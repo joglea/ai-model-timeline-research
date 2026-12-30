@@ -2,6 +2,7 @@
   "dependencies": {
     "@fontsource-variable/inter": "^6.0.1",
     "@lobehub/icons-static-svg": "^1.107.0",
+    "@napi-rs/canvas": "1.2.1",
     "lucide-static": "^1.96.0"
   }
 }

@@ -11,10 +11,13 @@ import webbrowser
 import exchange
 import price_log
 import price_archive
+import share_cards
+import subprocess
 
 ROOT = Path(__file__).resolve().parent
 DATABASE = ROOT / "models.sqlite3"
 PUBLIC = ROOT / "public"
+CARDS = ROOT / "share-cards.sqlite3"
 
 
 @contextmanager
@@ -89,22 +92,27 @@ def catalog(local=True,details=True):
                     local=local, reports=latest, spec_report=spec_report, checked=max(s["verified_on"] for s in sources.values()))
 
 
+def public_snapshot():
+    data = catalog(False)
+    data['priceHistory'] = price_history()
+    data['priceArchive'] = archive()
+    return data
+
+
 def webpage(snapshot=False):
     markup = (PUBLIC / "index.html").read_text(encoding="utf-8")
     for filename in ["symbols.svg", "style.css", "app.js", "font.css"]:
         content = (PUBLIC / filename).read_text(encoding="utf-8")
         if filename == "app.js":
             content = "\n".join((PUBLIC / module).read_text(encoding="utf-8")
-                                for module in ("prices.js", "cost.js", "compare.js", "list.js", "history.js", "trends.js", "ranking.js")) + "\n" + content
+                                for module in ("catalog.js", "prices.js", "cost.js", "compare.js", "list.js", "history.js", "trends.js", "ranking.js", "share-card.js", "share.js")) + "\n" + content
         elif filename == "style.css":
             content += "\n" + "\n".join((PUBLIC / module).read_text(encoding="utf-8")
-                                       for module in ("compare.css", "list.css", "prices.css", "cost.css", "history.css", "trends.css", "ranking.css"))
+                                       for module in ("compare.css", "list.css", "prices.css", "cost.css", "history.css", "trends.css", "ranking.css", "share.css"))
         markup = markup.replace("{{"+filename+"}}", content)
     payload = "null"
     if snapshot:
-        data = catalog(False)
-        data['priceHistory'] = price_history()
-        data['priceArchive'] = archive()
+        data = public_snapshot()
         payload = json.dumps(data, ensure_ascii=False).replace("<", r"\u003c")
     return markup.replace("{{data}}", payload)
 
@@ -117,17 +125,18 @@ class Handler(BaseHTTPRequestHandler):
                 and not any(k.lower().startswith(("cf-","x-forwarded-","forwarded","x-real-ip")) for k in self.headers))
 
     def respond(self, body, mime, status=200):
-        binary = body.encode("utf-8")
+        image = mime == "image/png"
+        binary = body if image else body.encode("utf-8")
         self.send_response(status)
-        if "gzip" in self.headers.get("Accept-Encoding","") and len(binary)>2048:
+        if not image and "gzip" in self.headers.get("Accept-Encoding","") and len(binary)>2048:
             binary=gzip.compress(binary,compresslevel=4)
             self.send_header("Content-Encoding","gzip")
         self.send_header("Vary","Accept-Encoding")
         self.send_header("X-Content-Type-Options","nosniff")
         self.send_header("X-Frame-Options","DENY")
         self.send_header("Referrer-Policy","no-referrer")
-        self.send_header("Content-Type", mime + "; charset=utf-8")
-        self.send_header("Cache-Control", "no-store")
+        self.send_header("Content-Type", mime if image else mime + "; charset=utf-8")
+        self.send_header("Cache-Control", "public, max-age=86400, immutable" if image else "no-store")
         self.send_header("Content-Length", str(len(binary)))
         self.end_headers()
         if self.command != 'HEAD':
@@ -140,6 +149,12 @@ class Handler(BaseHTTPRequestHandler):
         path = self.path.split("?")[0]
         if path in ("/", "/index.html"):
             self.respond(webpage(), "text/html")
+        elif match := re.fullmatch(r"/share/([0-9a-f]{32})(\.png)?", path):
+            image = bool(match[2])
+            card = share_cards.read(CARDS, match[1], image)
+            if card is None:
+                return self.send_error(404)
+            self.respond(card, "image/png" if image else "text/html")
         elif path == "/healthz":
             with connect() as db:
                 data = dict(db.execute("""SELECT (SELECT count(*) FROM vendors) vendors,
@@ -159,6 +174,28 @@ class Handler(BaseHTTPRequestHandler):
             self.respond((PUBLIC / "LICENSES.txt").read_text(encoding="utf-8"),"text/plain")
         else:
             self.send_error(404)
+
+    def do_POST(self):
+        if self.path != "/api/share":
+            return self.send_error(404)
+        origin = self.headers.get("Origin")
+        if origin != share_cards.SITE and not (self.is_local() and origin == "http://" + self.headers["Host"]):
+            return self.send_error(403)
+        if self.headers.get_content_type() != "application/json":
+            return self.send_error(415)
+        size = self.headers.get("Content-Length","")
+        if not re.fullmatch(r"\d{1,5}",size) or not 0 < int(size) <= share_cards.MAX_REQUEST:
+            return self.send_error(413)
+        try:
+            self.connection.settimeout(20)
+            key = share_cards.create(CARDS, self.rfile.read(int(size)), public_snapshot)
+        except share_cards.Busy:
+            return self.send_error(429)
+        except (ValueError, RecursionError):
+            return self.send_error(400)
+        except (OSError, RuntimeError, subprocess.SubprocessError, sqlite3.Error):
+            return self.send_error(503)
+        self.respond(json.dumps({"url":share_cards.SITE+"/share/"+key}),"application/json")
 
     def change_bookmark(self):
         match = re.fullmatch(r"/api/bookmarks/([a-zA-Z0-9-]+)", self.path)

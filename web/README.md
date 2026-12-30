@@ -2,6 +2,15 @@
 
 [公网年鉴](https://modellog.xai-router.com/) · [本机服务](http://127.0.0.1:8751/) · [主站项目卡片](https://www.xai-router.com/#modellog) · [历史收录与来源](collection-report.md)
 
+## 分享图片
+
+在[模型对比](https://modellog.xai-router.com/#models)切换参数、价格走势或费用走势后点击“分享图片”。[单模型价格历史](https://modellog.xai-router.com/#prices)的图表右上角和[降价排行](https://modellog.xai-router.com/#ranking)的筛选栏也有分享按钮。手机上可点向上箭头图标。
+
+- 分享图为 1600 × 800 PNG，带有 `modellog.xai-router.com` 和 [@xxxiT_Tixxx](https://x.com/xxxiT_Tixxx)。参数图展示主要规格、报价和所选用量的费用。走势图只绘制当前可见的模型。一般每张最多 4 个模型，累计三项同图每张最多 3 个，排行榜每张 5 行。可翻页选择要分享的图片。
+- 预览、下载、复制图片在本机完成。支持文件分享的设备还可以打开系统分享菜单。在线点击“分享到 X”或“复制图文链接”会生成公开预览，包含选择的模型、筛选条件及相关用量、榜单搜索词。公开预览保留 90 天。打开交互页面会读取最新数据。
+- “分享到 X”使用 [X Web Intent](https://docs.x.com/x-for-websites/web-intents/overview) 预填文案和链接，由用户在 X 确认发布。分享页含大图预览元数据，是否展现由 X 决定。需要原图附件时，可以复制图片后在发帖框粘贴，或上传下载的 PNG。单文件离线版分享时使用在线交互页面链接。
+- 服务端通过 `POST /api/share` 接收页面参数与图片页码，使用公开目录、历史记录和相同的绘图代码生成图片。无需 X 密钥。独立缓存 `share-cards.sqlite3` 存储预览，不含个人收藏，不进入发布包。过期预览停止提供并在下次写入时清理。运行 `node --test test_share.cjs` 和 `python -X utf8 -m unittest test_share` 验证图片生成、榜单排序、分享链接和到期处理。
+
 ## 跨年时间线
 
 发布时间线默认从 2023 年开始，按最新发布优先排列。右侧列出所有有数据的年份及当前年份的月份。点击更早的年份会切换到全部年份并定位，保留厂商和搜索条件。手机上可以横向滑动年份栏。
@@ -130,10 +139,11 @@
 
 网页由 Python 提供，数据存入本目录的 `models.sqlite3`。两个进程由 PM2 管理。双击 `start.cmd` 会检查网页服务，必要时用 PM2 启动并打开浏览器。检查采集进程请用 `pm2 status`。
 
-迁移到另一台 Windows 机器时，需要 Python 3.10 或以上版本、Node.js 和 PM2。在本目录的 PowerShell 中运行下列命令。已安装 PM2 时可跳过第一行。
+迁移到另一台 Windows 机器时，需要 Python 3.10 或以上版本、Node.js 和 PM2。在本目录的 PowerShell 中运行下列命令。已安装 PM2 时可跳过第一行。`npm ci` 会安装在线分享图所需的 `@napi-rs/canvas`，服务器还需可用的中文字体，如微软雅黑或 Noto Sans CJK SC。
 
 ```powershell
 npm install --global pm2
+npm ci
 $env:MODELLOG_PYTHON = (Get-Command python.exe).Source
 python -m pip install -r requirements.txt
 python -X utf8 -m unittest -v test_modellog

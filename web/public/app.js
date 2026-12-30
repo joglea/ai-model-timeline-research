@@ -4,7 +4,6 @@ const $$ = s => Array.from(document.querySelectorAll(s));
 const esc = s => String(s ?? '').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const icon = (name,cls='icon') => '<svg aria-hidden="true" class="'+cls+'"><use href="#i-'+name+'"/></svg>';
 const logo = v => icon(v.icon,'logo '+(['grok','openai','kimi-color','xiaomimimo'].includes(v.icon)?'mono':''));
-const badge = {语言:'lang',多模态:'multi',图像:'image',视频:'video',音频:'audio'};
 const ico = {全部:'layout-grid',语言:'messages-square',多模态:'boxes',图像:'image',视频:'video',音频:'audio-lines'};
 const tabs = {timeline:'发布时间线',list:'模型列表',prices:'价格历史',ranking:'降价排行',compare:'厂商对比',models:'模型对比',saved:'我的收藏'};
 const eventNames = {primary:'全部记录',release:'模型发布',api:'API 上线',weights:'权重发布日',platform:'平台上线',research:'研究发布',card:'模型卡记录'};
@@ -47,12 +46,7 @@ function navigate(view){
   render();toTop();
 }
 function init(data){
-  db=data; byVendor=Object.fromEntries(db.vendors.map(v=>[v.id,v]));
-  for(const m of db.models){
-    m.primary=m.events.find(e=>e.is_primary);
-    m.vendor=byVendor[m.vendor_id];
-    m.search=[m.name,m.api_id,m.vendor.name,m.vendor.aliases,m.category,m.spec?.license,m.spec?.input_types,m.spec?.output_types,isOpen(m)?'开放权重':'',m.name.replace(/Claude (Opus|Sonnet|Haiku) ([0-9.]+)/,'Claude $2 $1')].join(' ').toLowerCase().replace(/[\s._-]/g,'');
-  }
+  db=data;byVendor=prepareModels(db);
   years=[...new Set(db.models.flatMap(m=>m.events.map(e=>e.date.slice(0,4))))].sort().reverse();latest=years[0];
   saved=new Set(db.saved);
   if(!db.local)try{saved=new Set(JSON.parse(localStorage.modelSaved||'[]'))}catch{}
@@ -220,9 +214,6 @@ function showGroup(value){
  show('<div class="drawer-head"><h2 id="dialogtitle">'+esc(byVendor[id].name)+' · '+month.replace('-',' 年 ')+' 月</h2>'+closeBtn+'</div>'+rows.map(m=>'<div class="group-entry"><small>'+toDate(when(m).date)+'</small>'+card(m)+'</div>').join(''));
 }
 const specNames={context_len:'上下文窗口',max_input:'最大输入',max_output:'最大输出',input_types:'输入类型',output_types:'输出类型',openness:'权重开放情况',license:'模型许可',weights_url:'权重仓库',api_price:'API 价格',availability:'API 状态',position_limit:'配置上限',features:'支持能力'};
-function isOpen(m){
- return m.spec?.openness==='开放权重'||m.events.some(e=>e.kind==='开放权重');
-}
 function refLink(url,text){
  return '<a href="'+esc(url)+'" target="_blank" rel="noopener noreferrer">'+esc(text)+' '+icon('arrow-up-right')+'</a>';
 }
@@ -329,6 +320,7 @@ document.addEventListener('click',e=>{
  const b=e.target.closest('button,[data-nav]');
  if(!b)return;
  const d=b.dataset;
+ if(d.share!=null)return modelShare.open();
  if(b.id==='theme'){
    const t=document.documentElement.dataset.theme==='dark'?'light':'dark';
    document.documentElement.dataset.theme=t;try{localStorage.modelTheme=t}catch{} updateTheme();return;

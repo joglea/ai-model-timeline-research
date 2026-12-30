@@ -431,6 +431,25 @@ const priceTrends=(()=>{
   }
   const empty=(text,buttons='')=>'<div class="tc-empty"><p>'+text+'</p>'+buttons+'</div>';
   const demo=()=>'<button class="category" data-mc="trend-example">'+(savingsMode(state.mode)?'查看节省示例':'查看降价示例')+'</button>';
+  function selection(models,data){
+    const byId=new Map(data.catalog.map(row=>[row.m.id,row]));
+    const fees=state.fees,saving=savingsMode(state.mode),cumulative=state.mode==='cumulative';
+    const interval=cumulative||saving&&!!state.from;
+    const preset=periodStart(state.period,data.latestDay);
+    const raw=models.map(m=>fees?feeTrendLine(m,byId.get(m.id),state,interval?'':preset,modelPrices.price,apiCost.usage):
+      trendLine(m,byId.get(m.id),state,preset,modelPrices.price));
+    const to=state.to||data.latestDay;
+    const from=state.from||preset||raw.map(t=>t.range?.initial.day).filter(Boolean).sort()[0]||to;
+    const dateError=interval&&intervalError(from,to,data.latestDay);
+    const lines=dateError?raw.map(t=>({...t,range:null,reason:'请修正日期'})):
+      interval?raw.map(t=>savingsInterval(t,from,to,modelPrices.price)):raw;
+    const {keys,selected,entries}=trendGroups(lines,state.mode,state.unit);
+    const rows=entries.map((e,i)=>({...e,color:color(i),
+      message:e.message||(cumulative&&state.by==='ratio'&&e.range?.last.totals.base===0?'首发价预算为零':'')}));
+    const eligible=rows.filter(t=>!t.message);
+    const active=eligible.filter(t=>!state.hidden.has(t.m.id));
+    return {rows,active,eligible,keys,selected,interval,from,to,dateError,state};
+  }
   async function render(models,updateLink){
     const seq=run;
     const target=$('#results');
@@ -451,30 +470,17 @@ const priceTrends=(()=>{
       return;
     }
     if(seq!==run)return;
-    const byId=new Map(data.catalog.map(row=>[row.m.id,row]));
     let rows;
     function draw(){
       watch?.disconnect();
       const fees=state.fees,saving=savingsMode(state.mode),cumulative=state.mode==='cumulative';
       const ratio=cumulative&&state.by==='ratio',mixed=cumulative&&state.by==='all';
-      const interval=cumulative||saving&&!!state.from;
-      const preset=periodStart(state.period,data.latestDay);
-      const raw=models.map(m=>fees?feeTrendLine(m,byId.get(m.id),state,interval?'':preset,modelPrices.price,apiCost.usage):
-        trendLine(m,byId.get(m.id),state,preset,modelPrices.price));
-      const to=state.to||data.latestDay;
-      const from=state.from||preset||raw.map(t=>t.range?.initial.day).filter(Boolean).sort()[0]||to;
-      const dateError=interval&&intervalError(from,to,data.latestDay);
-      const lines=dateError?raw.map(t=>({...t,range:null,reason:'请修正日期'})):
-        interval?raw.map(t=>savingsInterval(t,from,to,modelPrices.price)):raw;
+      const {rows:lines,active,eligible,keys,selected,interval,from,to,dateError}=selection(models,data);
+      rows=lines;
       if(fees)apiCost.panel(lines.filter(t=>!t.reason).length,state.cycle,null,cumulative?'cumulative':saving?'launch':true);
       const drop=state.mode==='drop';
-      const {keys,selected,entries}=trendGroups(lines,state.mode,state.unit);
       if(state.unit)state.unit=selected||'';
       const units=fees?{'USD-fee':'美元','CNY-fee':'人民币',fee:''}:drop?billingUnits:listUnits;
-      rows=entries.map((e,i)=>({...e,color:color(i),
-        message:e.message||(ratio&&e.range?.last.totals.base===0?'首发价预算为零':'')}));
-      const eligible=rows.filter(t=>!t.message);
-      const active=eligible.filter(t=>!state.hidden.has(t.m.id));
       const otherUnits=keys.length>1;
       const display=selected&&!ratio?units[selected]:'';
       const title=(cumulative?(mixed?'区间累计对比':cumulativeMetrics[state.by]):saving?'较首发价'+costPeriods[state.cycle].slice(0,2)+'节省':fees?costPeriods[state.cycle]:historyMetrics[state.metric])+
@@ -693,6 +699,6 @@ const priceTrends=(()=>{
     }
     watch=new ResizeObserver(paint);watch.observe(box);paint();
   }
-  return {icon:iconMark,example,reset,fromHistory,restore,params,stop,render,setFees,recalculate,openSavings,resetSavings,launchOptions,
+  return {icon:iconMark,example,reset,fromHistory,restore,params,stop,render,selection,setFees,recalculate,openSavings,resetSavings,launchOptions,
     get fees(){return state.fees;},get savings(){return savingsMode(state.mode);},get cycle(){return state.cycle;}};
 })();
