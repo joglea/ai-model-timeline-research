@@ -85,11 +85,11 @@ const modelCompare=(()=>{
   function readRoute() {
     const [view,query]=location.hash.slice(1).split('?');
     const params=new URLSearchParams(query);
-    if(view==='prices')modelHistory.route();
-    if(view==='ranking'){
-      modelRanking.route(params);
+    if(view==='prices'||view==='ranking'){
       st.query=params.get('q')||'';
       $('#query').value=st.query;
+      if(view==='prices')modelHistory.route();
+      else modelRanking.route(params);
     }
     if(view===urlName){
       if(st.view==='ranking'&&params.has('ids'))beforeRankingPreview={ids,pristine,differences};
@@ -124,7 +124,7 @@ const modelCompare=(()=>{
     const usage=apiCost.usage;
     const tokens=ids.length&&usage?'&in='+usage.input+'&out='+usage.output+'&hit='+usage.hitRate+'&calls='+usage.calls:'';
     return '#models?ids='+ids.map(encodeURIComponent).join(',')+(differences?'&diff=1':'')+(priceOrder?'&order='+priceOrder:'')+tokens+
-      (trends?'&'+priceTrends.params(ids):'');
+      (trends?'&'+priceTrends.params(ids):modelPrices.currency()?'&currency='+modelPrices.currency():'');
   }
   function setSelection(list) {
     beforeRankingPreview=null;

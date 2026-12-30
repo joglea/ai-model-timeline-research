@@ -86,6 +86,9 @@ class ShareTests(unittest.TestCase):
         self.assertIn((url+".png").encode(), html)
         self.assertIn(b"@xxxiT_Tixxx", html)
         self.assertIn(b'#models?ids=o3%2Cgpt-4o&amp;currency=USD', html)
+        status, _, direct = self.request(path+"?open=1")
+        self.assertEqual(status, 200)
+        self.assertIn(b'content="0;url=/#models?ids=o3%2Cgpt-4o&amp;currency=USD"', direct)
         status, headers, png = self.request(path+".png")
         self.assertEqual(status, 200)
         self.assertEqual(headers["Content-Type"], "image/png")
@@ -96,6 +99,7 @@ class ShareTests(unittest.TestCase):
             conn.execute("UPDATE cards SET created=?", (int(time.time())-share_cards.LIFETIME-1,))
         self.assertEqual(self.request(path)[0], 404)
         self.assertEqual(self.request(path+".png")[0], 404)
+        self.assertEqual(self.request(path+"?open=1")[0], 404)
 
 
 if __name__ == "__main__":

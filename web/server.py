@@ -105,7 +105,7 @@ def webpage(snapshot=False):
         content = (PUBLIC / filename).read_text(encoding="utf-8")
         if filename == "app.js":
             content = "\n".join((PUBLIC / module).read_text(encoding="utf-8")
-                                for module in ("catalog.js", "prices.js", "cost.js", "compare.js", "list.js", "history.js", "trends.js", "ranking.js", "share-card.js", "share.js")) + "\n" + content
+                                for module in ("catalog.js", "prices.js", "cost.js", "compare.js", "list.js", "history.js", "trends.js", "ranking.js", "qrcode.js", "share-card.js", "share.js")) + "\n" + content
         elif filename == "style.css":
             content += "\n" + "\n".join((PUBLIC / module).read_text(encoding="utf-8")
                                        for module in ("compare.css", "list.css", "prices.css", "cost.css", "history.css", "trends.css", "ranking.css", "share.css"))
@@ -151,7 +151,7 @@ class Handler(BaseHTTPRequestHandler):
             self.respond(webpage(), "text/html")
         elif match := re.fullmatch(r"/share/([0-9a-f]{32})(\.png)?", path):
             image = bool(match[2])
-            card = share_cards.read(CARDS, match[1], image)
+            card = share_cards.read(CARDS, match[1], image, self.path.endswith("?open=1"))
             if card is None:
                 return self.send_error(404)
             self.respond(card, "image/png" if image else "text/html")

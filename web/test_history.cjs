@@ -18,15 +18,17 @@ const compare=(versions,key='input',start='',tier=0)=>historyRange(historyDays(v
 test('switching shared history links in the same tab renders the entire destination view',()=>{
   let onChange,drawn,parsed;
   const location={hash:'#list'},st={view:'list'};
-  const browser={URLSearchParams,location,st,tabs:{list:true,prices:true},modal:{open:false},
+  const search={value:''};
+  const browser={URLSearchParams,location,st,$:()=>search,tabs:{list:true,prices:true},modal:{open:false},
     db:{models:[]},window:{addEventListener:(type,fn)=>{if(type==='hashchange')onChange=fn;}},
     modelHistory:{route:()=>{parsed=location.hash;}},clearFilters(){},toTop(){},render(){drawn=[st.view,parsed];}};
   const app=vm.runInNewContext(read('public/compare.js')+'\nmodelCompare',browser);
   assert.equal(app.init(),'list');
   for(const id of ['one','two']){
-    location.hash='#prices?model='+id;
+    location.hash='#prices?model='+id+(id==='one'?'&q=%E6%A8%A1%E5%9E%8B':'');
     onChange();
     assert.deepEqual(drawn,['prices',location.hash]);
+    assert.equal(search.value,id==='one'?'模型':'');
   }
 });
 

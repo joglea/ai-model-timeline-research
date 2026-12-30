@@ -14,7 +14,7 @@ from urllib.parse import parse_qsl
 
 SITE = "https://modellog.xai-router.com"
 LIFETIME = 90 * 86400
-MAX_REQUEST = 16384
+MAX_REQUEST = 65536
 slots = threading.BoundedSemaphore(2)
 recent = deque()
 limit_lock = threading.Lock()
@@ -36,8 +36,8 @@ def validate(body):
     view, _, query = route[1:].partition("?")
     fields = {
         "models": "ids chart mode order diff metric period unit source cycle hide pick by from to",
-        "ranking": "metric period from to full category vendor source cycle show sort by native q",
-        "prices": "metric model tier lane period vendor source status",
+        "ranking": "metric period from to full category vendor source cycle show sort by native q page",
+        "prices": "metric model tier lane period vendor source status q",
     }
     if view not in fields:
         raise ValueError("invalid view")
@@ -89,7 +89,7 @@ def create(path, body, snapshot):
             if not png.startswith(b'\x89PNG\r\n\x1a\n') or len(png)>4_000_000:
                 raise ValueError("invalid PNG")
             info = json.loads(meta)
-            key = sha256(route.encode()+png).hexdigest()[:32]
+            key = info.get("shortKey") or sha256(route.encode()+png).hexdigest()[:32]
             with conn:
                 conn.execute("DELETE FROM cards WHERE created<?", (now-LIFETIME,))
                 if conn.execute("SELECT coalesce(sum(length(png)),0) FROM cards").fetchone()[0]+len(png)>512*1024**2:
@@ -101,7 +101,7 @@ def create(path, body, snapshot):
         slots.release()
 
 
-def read(path, key, image):
+def read(path, key, image, open_view=False):
     if not path.exists():
         return None
     with closing(sqlite3.connect(path, timeout=5)) as conn:
@@ -112,6 +112,11 @@ def read(path, key, image):
     if image:
         return row[0]
     title, summary, route = map(lambda s: escape(s, quote=True), row)
+    if open_view:
+        # Route is a validated same-site fragment. A large selection need not fit in an HTTP header.
+        return (f'<!doctype html><html lang="zh-CN"><meta charset="utf-8">'
+                f'<meta http-equiv="refresh" content="0;url=/{route}">'
+                f'<title>{title} · ModelLog</title><a href="/{route}">打开交互页面</a></html>')
     url = SITE+"/share/"+key
     return f"""<!doctype html><html lang="zh-CN"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">

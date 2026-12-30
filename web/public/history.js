@@ -188,6 +188,8 @@ const modelHistory=(()=>{
     if(db.vendors.some(v=>String(v.id)===q.get('vendor')))state.vendor=q.get('vendor');
     state.model=q.get('model')||'';
     state.lane=q.get('lane')||'';
+    query=q.get('q')||'';
+    modelPrices.restoreCurrency(q.get('currency'));
     autoMetric=!!state.model&&!q.has('metric');
     if(/^\d{1,4}$/.test(q.get('tier')))state.tier=Number(q.get('tier'));
     page=1;
@@ -195,6 +197,8 @@ const modelHistory=(()=>{
   function saveRoute(){
     const q=new URLSearchParams();
     for(const [k,value] of Object.entries(state))if(value!==defaults[k])q.set(k,value);
+    if(st.query)q.set('q',st.query);
+    if(modelPrices.currency())q.set('currency',modelPrices.currency());
     history.replaceState(null,'','#prices'+(q.size?'?'+q:''));
   }
   function dataset(){

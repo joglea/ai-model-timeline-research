@@ -36,3 +36,11 @@ lobe = p/"lobe.txt"
 if not lobe.exists():
     urllib.request.urlretrieve("https://raw.githubusercontent.com/lobehub/lobe-icons/master/LICENSE",lobe)
 (p/"LICENSES.txt").write_text("Lobe Icons\n"+lobe.read_text(encoding="utf-8")+"\nLucide\n"+(node/"lucide-static/LICENSE").read_text(encoding="utf8")+"\nInter\n"+(inter/"LICENSE").read_text(encoding="utf8"),encoding="utf8")
+
+# Keep the same offline QR encoder in the single-file page and the Node renderer.
+qr = (node/"qrcode-generator/dist/qrcode.js").read_text(encoding="utf8")
+(p/"qrcode.js").write_text("\n".join(line.rstrip() for line in qr.strip().splitlines())+"\n", encoding="utf8")
+with (p/"LICENSES.txt").open("a", encoding="utf8") as licenses:
+    mit = lobe.read_text(encoding="utf8")
+    licenses.write("\nQR Code Generator for JavaScript\nMIT License\n\nCopyright (c) 2009 Kazuhiko Arase\n\n"
+                   + mit[mit.index("Permission is hereby granted"):])

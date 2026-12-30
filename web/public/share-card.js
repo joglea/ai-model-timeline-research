@@ -111,9 +111,39 @@ const modelCards=(()=>{
     if(!report.items.length)throw Error('当前没有可分享的数据，请检查筛选条件、用量和图例');
     report.pages=Math.ceil(report.items.length/report.size);
     report.checked=db.checked;
+    report.hash=hash;
     return report;
   }
-  function draw(canvas,report,page=0){
+  function route(report,page){
+    if(report.kind!=='rank')return report.hash;
+    const q=new URLSearchParams(report.hash.split('?')[1]);
+    // One image has five entries, one interactive leaderboard page has fifteen.
+    const target=modelRanking.pageForOffset(report.size*page);
+    if(target>1)q.set('page',target);
+    else q.delete('page');
+    return '#ranking'+(q.size?'?'+q:'');
+  }
+  // Large selections can make the QR modules too small for a shared screenshot.
+  const needsLink=report=>report.hash.length>480;
+  function drawCode(c,url){
+    // Use the same first-party URL for browser downloads and public previews.
+    // Hash parameters are URL-encoded ASCII, including non-Latin search terms.
+    if(url.length>1250)throw Error('参数太长，请在在线版生成短链接二维码。');
+    const code=qrcode(0,url.length>213?'L':'M');
+    code.addData(url,'Byte');
+    code.make();
+    const size=code.getModuleCount();
+    const step=Math.floor(260/(size+8));
+    if(step<2)throw Error('二维码内容过长，请减少模型数量或缩短搜索词。');
+    const left=1422-Math.floor(size*step/2),top=136-Math.floor(size*step/2);
+    c.fillStyle='#fff';
+    c.beginPath();c.roundRect(1292,6,260,260,15);c.fill();
+    c.fillStyle='#09182e';
+    for(let y=0;y<size;y++)for(let x=0;x<size;x++){
+      if(code.isDark(y,x))c.fillRect(left+x*step,top+y*step,step,step);
+    }
+  }
+  function draw(canvas,report,page=0,shortKey=''){
     if(!Number.isInteger(page)||page<0||page>=report.pages)throw Error('无效的图片页码');
     const {kind,title,sub,items,labels,size,pages}=report;
     const rows=items.slice(page*size,(page+1)*size);
@@ -143,10 +173,11 @@ const modelCards=(()=>{
     function dot(x,y,r,color){c.fillStyle=color;c.beginPath();c.arc(x,y,r,0,Math.PI*2);c.fill();}
     const bg=c.createLinearGradient(0,0,1530,800);
     bg.addColorStop(0,'#f6f9ff');bg.addColorStop(1,'#e7efff');box(0,0,1600,800,bg);
-    for(let j=0;j<9;j++)for(let x=920;x<1610;x+=12){
-      const t=(x-920)/690;
-      dot(x,117+Math.sin(t*6+j*.14)*(12+24*t)+j*6,1.2+1.2*t,'rgba(69,113,224,'+(.05+.22*t)+')');
+    for(let j=0;j<9;j++)for(let x=750;x<1285;x+=12){
+      const t=(x-750)/535;
+      dot(x,140+Math.sin(t*6+j*.14)*(12+24*t)+j*6,1.2+1.2*t,'rgba(69,113,224,'+(.05+.17*t)+')');
     }
+    c.save();c.translate(0,10);
     for(let n=2;n>=0;n--){
       const y=34+10*n;c.fillStyle=['#497bff','#2e5cee','#1f41b6'][n];
       c.beginPath();c.moveTo(60,y+10);c.lineTo(81,y);c.lineTo(102,y+10);c.lineTo(81,y+20);c.closePath();c.fill();
@@ -154,10 +185,15 @@ const modelCards=(()=>{
     text('ModelLog',115,54,200,33,true);
     stroke(303,42,303,67,'#bbcbe2');
     text({matrix:'模型对比',chart:'历史走势',rank:'降价排行'}[kind],326,55,200,23,true,blue);
-    text('数据更新  '+date(report.checked)+(pages>1?'     ·     第 '+(page+1)+' / '+pages+' 张':''),1538,54,620,22,false,muted,'right');
-    text(title,60,124,report.span?980:1450,48,true);
-    if(report.span)text(report.span,1538,126,490,25,true,muted,'right');
-    text(sub,63,184,1460,24,false,muted);
+    text('数据更新  '+date(report.checked)+(pages>1?'     ·     第 '+(page+1)+' / '+pages+' 张':''),1048,54,540,22,false,muted,'right');
+    text('扫码查看详情',1258,54,180,24,true,blue,'right');
+    text(title,60,135,report.span?690:1198,50,true);
+    if(report.span)text(report.span,1258,135,490,25,true,muted,'right');
+    text(sub,63,209,1195,24,false,muted);
+    c.restore();
+    const target=/^[0-9a-f]{32}$/.test(shortKey)?'share/'+shortKey+'?open=1':route(report,page);
+    drawCode(c,site+'/'+target);
+    c.save();c.translate(0,52);
     box(47,221,1506,470,'#dbe5f5',25);box(49,223,1502,466,'#ffffff',23);
     if(kind==='matrix'){
       const w=1234/rows.length;
@@ -250,10 +286,11 @@ const modelCards=(()=>{
         if(i)stroke(1170,cy-block/2,1520,cy-block/2);
       });
     }
-    text(report.note,61,720,1476,20,false,muted);
-    text('modellog.xai-router.com',61,763,760,25,true,blue);
-    text('𝕏  '+handle,1537,763,465,25,true,ink,'right');
+    c.restore();
+    text('modellog.xai-router.com',61,771,344,24,true,blue);
+    text(report.note,842,771,854,20,false,muted,'center');
+    text('𝕏  '+handle,1537,771,248,24,true,ink,'right');
     return canvas;
   }
-  return {build,draw,site,handle};
+  return {build,draw,site,handle,route,needsLink};
 })();

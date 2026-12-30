@@ -7,11 +7,17 @@ const modelShare=(()=>{
   function route(){
     const raw=st.view==='models'?modelCompare.hash():location.hash;
     const [view,query]=raw.slice(1).split('?'),q=new URLSearchParams(query);
-    if(view==='models'&&modelPrices.currency())q.set('currency',modelPrices.currency());
-    if(view==='models'&&['price','drop'].includes(q.get('chart'))){
-      for(const k of ['in','out','hit','calls'])q.delete(k);
+    if(modelPrices.currency())q.set('currency',modelPrices.currency());
+    if((view==='ranking'||view==='prices')&&st.query)q.set('q',st.query);
+    // Capture the actual dates shown in the applied range, including preset ranges.
+    if(q.get('mode')==='cumulative'||q.get('metric')==='cumulative'){
+      const range=$('.tc-dates');
+      if(range){
+        q.set('from',range.elements.from.value);
+        q.set('to',range.elements.to.value);
+        q.delete('period');
+      }
     }
-    if(view==='ranking'&&st.query)q.set('q',st.query);
     if(view==='prices'){
       const {id,metric,lane,tier}=modelHistory.current();
       q.set('model',id);q.set('metric',metric);q.set('lane',lane);q.set('tier',tier);
@@ -27,7 +33,8 @@ const modelShare=(()=>{
       body:JSON.stringify({hash,page}),signal:AbortSignal.timeout(30000)});
     if(!response.ok)throw Error('暂时无法生成公开图文链接，请下载图片或稍后重试。');
     const {url}=await response.json();
-    if(!url?.startsWith(website+'/share/'))throw Error('图文链接生成失败。');
+    const prefix=website+'/share/';
+    if(!url?.startsWith(prefix)||!/^[0-9a-f]{32}$/.test(url.slice(prefix.length)))throw Error('图文链接生成失败。');
     return url;
   }
   async function open(){
@@ -55,20 +62,20 @@ const modelShare=(()=>{
     }
     const help=dialog.querySelector('.share-help');
     const shared=['当前选择',query.has('in')&&'用量',query.has('q')&&'搜索词'].filter(Boolean);
-    help.textContent=online?'图片可在本机下载或复制。分享到 X 或复制图文链接时，'+shared.join('、')+
-      '将随图片公开 90 天。请在 X 确认发布，图片预览由 X 加载。':
-      '离线版可下载或复制图片。分享到 X 时会附上在线页面链接，可在发帖窗口粘贴图片。';
+    help.textContent='扫码直接打开交互页面，二维码包含'+shared.join('、')+'。'+(online?
+      '分享到 X 或复制图文链接时会生成 90 天有效的公开预览。请在 X 确认发布。':
+      '离线版可下载或复制图片。分享到 X 时会附上在线页面链接，可在发帖窗口粘贴图片。');
     const canvas=document.createElement('canvas'),pages=dialog.querySelector('.share-pages');
-    let page=Math.min(report.pages-1,Math.floor(start/report.size)),file,url,busy=false;
+    let page=Math.min(report.pages-1,Math.floor(start/report.size)),file,url,busy=false,shortKey='';
     const native=dialog.querySelector('[data-export=native]');
     const setBusy=on=>{
       busy=on;
       for(const b of dialog.querySelectorAll('[data-export],[data-turn]'))b.disabled=on||b.dataset.turn==='-1'&&page===0||b.dataset.turn==='1'&&page===report.pages-1;
     };
     async function paint(){
-      status('');setBusy(true);file=null;url=null;
+      status('');setBusy(true);file=null;
       try{
-        modelCards.draw(canvas,report,page);
+        modelCards.draw(canvas,report,page,shortKey);
         canvas.setAttribute('aria-label',report.title+' · 第 '+(page+1)+' 张');
         preview.replaceChildren(canvas);preview.removeAttribute('aria-busy');
         const blob=await new Promise(resolve=>canvas.toBlob(resolve,'image/png'));
@@ -79,7 +86,10 @@ const modelShare=(()=>{
           '<button data-turn="-1" aria-label="上一张">'+icon('arrow-left')+'</button><b>'+(page+1)+' / '+report.pages+'</b>'+
           '<button data-turn="1" aria-label="下一张">'+icon('arrow-right')+'</button>':'');
         tools.hidden=false;
-      }catch(e){status(e.message);}
+      }catch(e){
+        preview.removeAttribute('aria-busy');preview.textContent=e.message;
+        tools.hidden=true;
+      }
       finally{setBusy(false);}
     }
     function download(){
@@ -89,7 +99,18 @@ const modelShare=(()=>{
     dialog.addEventListener('click',async e=>{
       const b=e.target.closest('button');
       if(!b||busy||!file)return;
-      if(b.dataset.turn){page+=Number(b.dataset.turn);await paint();return;}
+      if(b.dataset.turn){
+        const next=page+Number(b.dataset.turn),target=modelCards.route(report,next);
+        url=null;
+        if(shortKey&&target!==modelCards.route(report,page)){
+          setBusy(true);status('正在更新短链接…');
+          try{
+            url=await publish(target,next);shortKey=url.slice(-32);
+          }catch(e){status(e.message);return;}
+          finally{setBusy(false);}
+        }
+        page=next;await paint();return;
+      }
       const action=b.dataset.export;
       if(!action)return;
       let popup;
@@ -107,7 +128,8 @@ const modelShare=(()=>{
         }
         if(!url){
           if(online)status('正在生成公开图文链接…');
-          url=online?await publish(hash,page):website+'/'+hash;
+          const target=modelCards.route(report,page);
+          url=online?await publish(target,page):website+'/'+target;
         }
         if(action==='link'){
           await navigator.clipboard.writeText(url);status('链接已复制。');
@@ -130,7 +152,20 @@ const modelShare=(()=>{
         else status(e.name==='TimeoutError'?'生成链接超时，请重试。':e.message||'分享失败，请下载图片后重试。');
       }finally{setBusy(false);}
     });
-    await paint();
+    if(online&&modelCards.needsLink(report)){
+      preview.removeAttribute('aria-busy');
+      preview.innerHTML='<button type="button" class="primary">生成短链接二维码</button>';
+      help.textContent='所选参数较多。点击后会将'+shared.join('、')+'和预览图保存到本站，扫码链接有效期为 90 天。';
+      const make=preview.querySelector('button');
+      make.onclick=async()=>{
+        make.disabled=true;status('正在生成短链接…');
+        try{
+          url=await publish(modelCards.route(report,page),page);
+          shortKey=url.slice(-32);
+          await paint();
+        }catch(e){make.disabled=false;status(e.message);}
+      };
+    }else await paint();
   }
-  return {button,open,intent};
+  return {button,open,intent,route};
 })();

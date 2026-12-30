@@ -113,6 +113,7 @@ const modelRanking=(()=>{
   const isCumulative=()=>state.metric==='cumulative';
   const activeColumn=()=>isCumulative()?state.by:isSavings()?(state.by==='drop'?'drop':state.cycle):state.period;
   const pageSize=15;
+  const pageForOffset=offset=>1+Math.floor(offset/pageSize);
   let data,dates,seq=0,page=1,query='';
   function route(q){
     Object.assign(state,defaults);
@@ -137,7 +138,8 @@ const modelRanking=(()=>{
     if(feeMetric(state.metric)&&q.has('in')&&q.has('out'))apiCost.restore({
       input:q.get('in'),output:q.get('out'),hitRate:q.get('hit'),calls:q.get('calls')
     });
-    page=1;
+    query=q.get('q')||'';
+    page=/^[1-9]\d{0,4}$/.test(q.get('page'))?Number(q.get('page')):1;
   }
   function params(){
     const q=new URLSearchParams();
@@ -150,6 +152,8 @@ const modelRanking=(()=>{
   }
   function save(){
     const q=params();
+    if(st.query)q.set('q',st.query);
+    if(page>1)q.set('page',page);
     for(const [k,v] of Object.entries(state))if(v!==defaults[k])q.set(k,v);
     if(isSavings())q.set('cycle',state.cycle);
     if(!isCumulative()){q.delete('from');q.delete('to');q.delete('full');}
@@ -425,5 +429,5 @@ const modelRanking=(()=>{
     else if(cycle)state.cycle=cycle;
     page=1;draw();
   }
-  return {render,route,click,change,recalculate,openSavings,selection,get offset(){return (page-1)*pageSize;}};
+  return {render,route,click,change,recalculate,openSavings,selection,pageForOffset,get offset(){return (page-1)*pageSize;}};
 })();

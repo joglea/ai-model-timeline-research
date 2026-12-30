@@ -3,6 +3,10 @@
     "@fontsource-variable/inter": "^6.0.1",
     "@lobehub/icons-static-svg": "^1.107.0",
     "@napi-rs/canvas": "1.2.1",
-    "lucide-static": "^1.96.0"
+    "lucide-static": "^1.96.0",
+    "qrcode-generator": "2.0.4"
+  },
+  "devDependencies": {
+    "jsqr": "1.4.0"
   }
 }

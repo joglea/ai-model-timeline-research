@@ -4,9 +4,11 @@ const test=require('node:test');
 const assert=require('node:assert/strict');
 const fs=require('node:fs'),path=require('node:path'),vm=require('node:vm');
 const {render}=require('./render-card.cjs');
+const {createCanvas,loadImage}=require('@napi-rs/canvas');
+const jsQR=require('jsqr');
 const read=p=>fs.readFileSync(path.join(__dirname,p),'utf8');
 const snapshot=JSON.parse(read('ModelLog.html').match(/const snapshot=(\{.+\});\r?\n/)[1]);
-const client=['catalog','prices','cost','list','history','trends','ranking','share-card','share']
+const client=['catalog','prices','cost','list','history','trends','ranking','qrcode','share-card','share']
   .map(k=>read('public/'+k+'.js')).join('\n');
 const {modelCards,modelPrices,priceTrends,modelRanking,modelShare,apiCost,modelHistory}=vm.runInNewContext(
   client+'\nprepareModels(db);({modelCards,modelPrices,priceTrends,modelRanking,modelShare,apiCost,modelHistory})',
@@ -100,7 +102,16 @@ test('X composer receives the preview URL, attribution and encoded title without
   assert.equal(modelCards.site,'https://modellog.xai-router.com');
 });
 
-test('server draws full 1600 × 800 PNG images for all views and accepts a second page',async()=>{
+function scan(image,width=1600){
+  const c=createCanvas(width,width/2),ctx=c.getContext('2d');
+  ctx.drawImage(image,0,0,c.width,c.height);
+  const pixels=ctx.getImageData(0,0,c.width,c.height);
+  const code=jsQR(pixels.data,c.width,c.height,{inversionAttempts:'dontInvert'});
+  assert.ok(code,'QR not detected at width '+width);
+  return code.data;
+}
+
+test('server draws full 1600 × 800 PNG images with readable view links even at half size',async()=>{
   for(const [hash,page] of [[models,0],[models+'&chart=price',0],[mixed,1],[rank,1],['#prices?model=o3',0]]){
     const {png,title}=await render(snapshot,hash,page);
     assert.ok(title);
@@ -108,5 +119,45 @@ test('server draws full 1600 × 800 PNG images for all views and accepts a secon
     assert.equal(png.readUInt32BE(16),1600);
     assert.equal(png.readUInt32BE(20),800);
     assert.ok(png.length>20000&&png.length<4000000);
+    const image=await loadImage(png);
+    for(const width of [1600,800])assert.equal(scan(image,width),modelCards.site+'/'+hash);
   }
+});
+
+test('client QR restores the full selection across cards, repeated tiers, hidden models and custom usage',async()=>{
+  const hash=mixed.replace('CNY','USD')+'&pick=o3%3A0%3A%E6%A0%87%E5%87%86&pick=gpt-4o%3A0%3A%E6%A0%87%E5%87%86';
+  const report=await build(hash);
+  assert.equal(report.pages,2);
+  for(const page of [0,1]){
+    const decoded=new URL(scan(modelCards.draw(createCanvas(1,1),report,page)));
+    assert.equal(decoded.hash,hash);
+    assert.equal(decoded.origin,modelCards.site);
+    assert.equal(new URLSearchParams(decoded.hash.split('?')[1]).getAll('pick').length,2);
+  }
+  const hidden=models+'&chart=price&metric=output&hide=o3&source=events';
+  const chart=await build(hidden);
+  assert.ok(chart.items.every(row=>row.name!=='o3'));
+  assert.equal(new URL(scan(modelCards.draw(createCanvas(1,1),chart))).hash,hidden);
+});
+
+test('leaderboard QR navigates to the corresponding table page and retains search and sort',async()=>{
+  const report=await build(rank+'&sort=desc');
+  const decoded=new URL(scan(modelCards.draw(createCanvas(1,1),report,3)));
+  assert.equal(decoded.hash,rank+'&sort=desc&page=2');
+  const q=new URLSearchParams(decoded.hash.split('?')[1]);
+  modelRanking.route(q);
+  assert.equal(modelRanking.offset,15);
+  assert.equal(modelCards.route(report,0),rank+'&sort=desc');
+  const vendor=snapshot.models.find(m=>m.id==='gpt-4o').vendor_id;
+  const filtered='#ranking?metric=input&show=all&vendor='+vendor+'&q=GPT&currency=USD';
+  const found=await build(filtered);
+  assert.equal(new URL(scan(modelCards.draw(createCanvas(1,1),found))).hash,filtered);
+});
+
+test('long selections use a short first-party QR and contain no third-party URL',async()=>{
+  const long='#models?ids='+snapshot.models.slice(0,80).map(m=>m.id).join(',')+usage;
+  assert.equal(modelCards.needsLink(await build(long)),true);
+  const {png,shortKey}=await render(snapshot,long,0);
+  assert.match(shortKey,/^[0-9a-f]{32}$/);
+  assert.equal(scan(await loadImage(png),800),modelCards.site+'/share/'+shortKey+'?open=1');
 });
