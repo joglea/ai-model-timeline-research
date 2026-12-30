@@ -399,6 +399,8 @@ function wave(){
  }
 }
 window.addEventListener('resize',()=>{wave();updateMonth()});
+// Reuse the footer's public links as icon shortcuts in the wide header.
+$('.header-tools').insertBefore($('footer .project-links').cloneNode(true),$('#theme'));
 updateTheme();
 async function fetchCatalog(){
  for(let attempt=0;attempt<3;attempt++){

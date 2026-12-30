@@ -15,7 +15,7 @@ p = server.PUBLIC
 p.mkdir(exist_ok=True)
 server.initialize()
 symbols = []
-for name in ui + [v["icon"] for v in server.catalog()["vendors"]]:
+for name in ui + ["github"] + [v["icon"] for v in server.catalog()["vendors"]]:
     lib = "lucide-static" if name in ui else "@lobehub/icons-static-svg"
     src = node / lib / "icons" / (name + ".svg")
     if not src.exists():
@@ -27,6 +27,7 @@ for name in ui + [v["icon"] for v in server.catalog()["vendors"]]:
     content = re.sub(r'<title>.*?</title>', '',content)
     content = re.sub(r'(id="|url\(#|href="#)([^")]+)', rf'\g<1>{name}-\2',content)
     symbols.append(f'<symbol id="i-{name}" viewBox="{dims}">{content}</symbol>')
+symbols.append('<symbol id="i-social-x" viewBox="0 0 24 24"><path fill-rule="evenodd" d="M1 2h6.6l5.49 7.34L19.42 2H22l-7.73 8.93L22.55 22h-6.6l-6.01-8.04L3 22H.43l8.34-9.61L1 2zm3.39 1.7 12.42 16.6h2.35L6.75 3.7z"/></symbol>')
 (p/"symbols.svg").write_text('<svg xmlns="http://www.w3.org/2000/svg" style="position:absolute;width:0;height:0;overflow:hidden" aria-hidden="true">' + ''.join(symbols) + '</svg>',encoding='utf8')
 inter = node / '@fontsource-variable/inter'
 font = b64encode((inter/"files/inter-latin-wght-normal.woff2").read_bytes()).decode()

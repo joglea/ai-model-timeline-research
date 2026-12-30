@@ -120,8 +120,32 @@ h1{font-size:36px;font-weight:730;line-height:1.35;letter-spacing:-.85px}
 .primary{display:inline-flex;background:#2c61f6!important;color:white!important;border-radius:9px;padding:9px 16px;font-size:14px;font-weight:550;align-items:center;gap:8px}
 .primary:hover{background:#214ae0!important}
 .empty button{margin-top:20px}
-footer{border-top:1px solid var(--border);padding:24px 0 36px;margin-top:44px;display:flex;justify-content:space-between}
+footer{border-top:1px solid var(--border);padding:20px 0 36px;margin-top:44px;display:flex;align-items:center;gap:22px}
 footer .icon{width:15px}
+.project-links,.project-links a{display:flex;align-items:center}
+.project-links{gap:22px;color:var(--sub)}
+.project-links a{gap:7px;min-height:34px;white-space:nowrap;border-radius:6px}
+.project-links svg{width:17px;height:17px;fill:currentColor}
+footer .project-links{margin-left:auto}
+footer .project-links::after{content:"";height:16px;border-right:1px solid var(--line)}
+.header-tools .project-links{display:none}
+@media(min-width:1150px){
+ .header-inner{gap:28px}
+ nav{gap:clamp(18px,2vw,27px)}
+ .header-tools{gap:6px}
+ .header-tools .search{width:clamp(190px,16vw,235px);margin-right:6px}
+ .header-tools .project-links{display:flex;gap:3px}
+ .header-tools .project-links span{display:none}
+ .header-tools .project-links a{width:34px;justify-content:center}
+ .header-tools .project-links a:hover{background:var(--soft)}
+ .header-tools .project-links svg{height:19px;width:19px}
+}
+@media(max-width:1350px){footer{padding-right:38px}}
+@media(max-width:680px){
+ footer{flex-wrap:wrap;justify-content:space-between;gap:6px 12px;padding-right:0;padding-bottom:50px}
+ footer .project-links{order:1;width:100%;margin:0;flex-wrap:wrap;gap:3px 18px}
+ footer .project-links::after{display:none}
+}
 #top{position:fixed;bottom:24px;right:18px;background:var(--panel);box-shadow:0 1px 8px #23406010;border:1px solid var(--border)}
 .monthnav{grid-column:2;grid-row:1;top:calc(var(--mast) + 12px);max-height:calc(100dvh - var(--mast) - 24px);margin-top:26px;gap:10px}
 .yearnav,.monthlinks{display:flex;flex-direction:column}
