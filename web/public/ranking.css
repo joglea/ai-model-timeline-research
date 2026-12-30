@@ -30,6 +30,7 @@
 .rk-reset{font-size:13px;color:var(--sub);padding:6px}
 .rk-reset:hover,.rk-table a:hover,.rk-sort:hover{color:var(--blue)}
 .rk-board .fx-strip{padding:12px 18px;flex-wrap:wrap}
+.rk-board .tc-dates{--pad:18px}
 .rk-board .tc-tabs{margin-left:auto}
 .rk-board .tc-tabs button{gap:7px}
 .rk-board .tc-tabs span{font-size:11px;padding:2px 5px;min-width:18px;border-radius:6px;background:var(--panel)}
@@ -82,6 +83,11 @@
 .rk-savings .rk-current b{font-size:13px}
 .rk-savings thead th:nth-child(2){width:21%}
 .rk-savings thead th:nth-child(5){width:9%}
+.rk-cumulative thead th:nth-child(3){width:16%}
+.rk-cumulative thead th:nth-child(6){width:9%}
+.rk-cumulative thead th:nth-child(7){width:14%}
+.rk-cumulative .rk-span span{font-size:11px}
+.rk-cumulative .rk-quote b,.rk-cumulative .rk-value b{letter-spacing:-.15px}
 .rk-current i{height:4px;border-radius:4px;position:absolute;top:calc(50% + 16px);left:9px;width:calc(100% - 23px);background:linear-gradient(to right,var(--cut-line) var(--cut),var(--border) var(--cut))}
 .rk-pager{padding:14px;justify-content:center;gap:14px;font-size:12px;color:var(--sub);border-top:1px solid var(--border)}
 .rk-pager button:disabled{opacity:.45;cursor:default}
@@ -99,6 +105,11 @@
  .rk-savings thead th:nth-child(5){width:10%}
 }
 @media(max-width:890px){
+ .rk-board .tc-dates{--pad:14px}
+ .rk-cumulative .rk-value{grid-column:span 2}
+ .rk-cumulative .rk-span{grid-column:1/-1;display:flex;align-items:baseline;gap:6px}
+ .rk-cumulative .rk-span small{margin-bottom:0}
+ .rk-cumulative .rk-span span{margin:0 0 0 auto}
  .rk-table,.rk-table tbody{display:block}
  .rk-table thead{display:none}
  .rk-table tbody tr{display:grid;position:relative;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px 0;padding:14px 16px 16px;border-top:1px solid var(--border)}
@@ -120,6 +131,9 @@
  .rk-board .tc-tabs button{flex:1;justify-content:center}
 }
 @media(max-width:600px){
+ .rk-board .tc-dates{--pad:11px}
+ .rk-view #toolbar .tc-tabs button{font-size:clamp(10px,3vw,12px);justify-content:center}
+ .rk-cumulative .rk-value b,.rk-cumulative .rk-quote b{font-size:13px}
  .rk-head:has([data-mc="rank-savings"])>div:nth-child(2){display:grid;grid-template-columns:1fr 1fr}
  .rk-head:has([data-mc="rank-savings"]) .rk-link{justify-content:center}
  .rk-view .hero{height:100px}

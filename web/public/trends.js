@@ -11,6 +11,41 @@ function intervalError(from,to,latest){
   return '';
 }
 
+function periodStart(period,latest){
+  return period==='all'||!latest?'':calendarDay(Date.parse(latest)-(+period-1)*dayMs);
+}
+const intervalLength=(from,to)=>'含首尾共 '+((Date.parse(to)-Date.parse(from))/dayMs+1).toLocaleString('zh-CN')+' 天';
+function savingsDateBar(state,from,to,latest,select){
+  const choices=state.from?{...modelHistory.periods,custom:'自定义'}:modelHistory.periods;
+  const field=(k,label,value)=>'<label>'+label+'<input type="date" name="'+k+'" aria-label="'+label+'" value="'+value+
+    '" max="'+latest+'" required></label>';
+  const error=intervalError(from,to,latest);
+  return '<form class="tc-dates" aria-label="自定义日期" novalidate>'+
+    select('period','时间范围',choices,state.from?'custom':state.period)+field('from','开始日期',from)+field('to','结束日期',to)+
+    '<button type="submit" class="category">应用日期</button><span class="tc-length" aria-live="polite">'+
+    (error?'':intervalLength(from,to))+'</span><span class="tc-date-error" role="alert">'+error+'</span></form>';
+}
+const totalMoney=(n,code)=>(n<0?'−':'')+apiCost.formatAmount(Math.abs(n),code,'daily');
+const totalPct=t=>t.base>0?100*t.saved/t.base:null;
+function bindSavingsDates(form,latest,apply){
+  form.oninput=e=>{
+    if(e.target.type!=='date')return;
+    const {from,to}=form.elements;
+    const changed=from.value!==from.defaultValue||to.value!==to.defaultValue;
+    const error=intervalError(from.value,to.value,latest);
+    form.querySelector('.tc-length').textContent=(error?'':intervalLength(from.value,to.value))+
+      (changed?(error?'日期尚未应用':' · 尚未应用'):'');
+    form.querySelector('.tc-date-error').textContent=error;
+  };
+  form.onsubmit=e=>{
+    e.preventDefault();
+    const from=form.elements.from.value,to=form.elements.to.value;
+    const error=intervalError(from,to,latest);
+    if(error){form.querySelector('.tc-date-error').textContent=error;return;}
+    apply({from,to,period:'all'});
+  };
+}
+
 // Store just the ends of constant-price segments. Inside a segment the accumulated
 // amount is linear, so any calendar day can be inspected without enumerating all days.
 function savingsInterval(line,from,to,convert){
@@ -303,19 +338,6 @@ const priceTrends=(()=>{
 
   const legend=t=>'<button class="tc-key" data-tc="toggle" data-val="'+esc(t.m.id)+'" aria-pressed="'+
     !state.hidden.has(t.m.id)+'" title="显示或隐藏 '+esc(t.m.name)+'">'+dot(t)+esc(t.m.name)+'</button>';
-  const intervalLength=(from,to)=>'含首尾共 '+((Date.parse(to)-Date.parse(from))/dayMs+1).toLocaleString('zh-CN')+' 天';
-  function dateBar(from,to,latest){
-    const choices=state.from?{...modelHistory.periods,custom:'自定义'}:modelHistory.periods;
-    const field=(k,label,value)=>'<label>'+label+'<input type="date" name="'+k+'" aria-label="'+label+'" value="'+value+
-      '" max="'+latest+'" required></label>';
-    const error=intervalError(from,to,latest);
-    return '<form class="tc-dates" aria-label="自定义日期" novalidate>'+
-      select('period','时间范围',choices,state.from?'custom':state.period)+field('from','开始日期',from)+field('to','结束日期',to)+
-      '<button type="submit" class="category">应用日期</button><span class="tc-length" aria-live="polite">'+
-      (error?'':intervalLength(from,to))+'</span><span class="tc-date-error" role="alert">'+error+'</span></form>';
-  }
-  const totalMoney=(n,code)=>(n<0?'−':'')+apiCost.formatAmount(Math.abs(n),code,'daily');
-  const totalPct=t=>t.base>0?100*t.saved/t.base:null;
   function totalCells(p,tip=false){
     const t=p?.totals;
     const labels={base:'按首发价',spent:'按历史价',saved:'累计节省'};
@@ -378,7 +400,7 @@ const priceTrends=(()=>{
       watch?.disconnect();
       const fees=state.fees,saving=savingsMode(state.mode),cumulative=state.mode==='cumulative';
       const interval=cumulative||saving&&!!state.from;
-      const preset=state.period==='all'||!data.latestDay?'':calendarDay(Date.parse(data.latestDay)-(+state.period-1)*dayMs);
+      const preset=periodStart(state.period,data.latestDay);
       const raw=models.map(m=>fees?feeTrendLine(m,byId.get(m.id),state,interval?'':preset,modelPrices.price,apiCost.usage):
         trendLine(m,byId.get(m.id),state,preset,modelPrices.price));
       const to=state.to||data.latestDay;
@@ -415,7 +437,7 @@ const priceTrends=(()=>{
         '<div>'+(saving?'首发':'基准')+(fees?'费用':'价格')+'</div><div>'+(interval?'期末':'同档最近')+(fees?'费用':'报价')+'</div>'+
         (saving?savingsSummary():'<div>累计降幅</div>');
       board.innerHTML=modelPrices.strip(fees?filters+controls:controls)+
-        (saving?dateBar(from,to,data.latestDay):'')+
+        (saving?savingsDateBar(state,from,to,data.latestDay,select):'')+
         (fees?'':'<div class="tc-tools">'+filters+'</div>')+'<div class="tc-top"><h2>'+title+'</h2><span>已绘制 '+active.length+' / '+rows.length+' 个模型</span></div>'+
         '<div class="tc-keys">'+eligible.map(legend).join('')+'</div>'+
         (unavailable.length&&active.length?'<div class="tc-skipped">未绘制 · '+unavailable.map(t=>esc(t.m.name)+'（'+esc(t.message)+'）').join('、')+'</div>':'')+
@@ -427,6 +449,9 @@ const priceTrends=(()=>{
         (otherUnits?'不同计费单位或原币分组展示。':'')+(interval?'':'虚线连接非连续采样点，仅供参考。')+'</div>'+
         '<div class="tc-table'+(cumulative?' tc-sum':saving?' tc-saved':'')+'"><div class="tc-row tc-head"><div>模型 / 厂商</div><div>报价档位</div>'+columns+'</div>'+
         rows.map(detail).join('')+'</div>';
+      if(saving)bindSavingsDates(board.querySelector('.tc-dates'),data.latestDay,dates=>{
+        Object.assign(state,dates);draw();
+      });
       if(active.length)plot(board.querySelector('.tc-plot'),active,drop,saving,interval?{from,to,cumulative}:null);
       updateLink();
     }
@@ -448,24 +473,6 @@ const priceTrends=(()=>{
       }
       draw();
       Array.from(board.querySelectorAll('[data-tc]')).find(a=>a.dataset.tc===key&&a.dataset.val===val)?.focus({preventScroll:true});
-    };
-    board.oninput=e=>{
-      if(e.target.type!=='date')return;
-      const form=e.target.form,{from,to}=form.elements;
-      const changed=from.value!==from.defaultValue||to.value!==to.defaultValue;
-      const error=intervalError(from.value,to.value,data.latestDay);
-      form.querySelector('.tc-length').textContent=(error?'':intervalLength(from.value,to.value))+
-        (changed?(error?'日期尚未应用':' · 尚未应用'):'');
-      form.querySelector('.tc-date-error').textContent=error;
-    };
-    board.onsubmit=e=>{
-      e.preventDefault();
-      const form=e.target;
-      const from=form.elements.from.value,to=form.elements.to.value;
-      const error=intervalError(from,to,data.latestDay);
-      if(error){form.querySelector('.tc-date-error').textContent=error;return;}
-      state.from=from;state.to=to;state.period='all';
-      draw();
     };
     board.onchange=e=>{
       const {tcSelect:key,index}=e.target.dataset;

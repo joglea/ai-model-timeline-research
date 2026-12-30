@@ -5,9 +5,9 @@ const test=require('node:test');
 const assert=require('node:assert/strict');
 const read=name=>fs.readFileSync(path.join(__dirname,name),'utf8');
 const snapshot=JSON.parse(read('ModelLog.html').match(/const snapshot=(\{.+\});\r?\n/)[1]);
-const {modelPrices,modelHistory,rankingWindow,rankingRows,rankChanges}=vm.runInNewContext(
+const {modelPrices,modelHistory,rankingWindow,rankingRows,rankChanges,feeTrendLine,savingsInterval,rankingDates,archiveSeries}=vm.runInNewContext(
   ['prices','cost','list','history','trends','ranking'].map(k=>read('public/'+k+'.js')).join('\n')+
-  '\n({modelPrices,modelHistory,rankingWindow,rankingRows,rankChanges})',{snapshot,db:snapshot,URLSearchParams});
+  '\n({modelPrices,modelHistory,rankingWindow,rankingRows,rankChanges,feeTrendLine,savingsInterval,rankingDates,archiveSeries})',{snapshot,db:snapshot,URLSearchParams});
 const usage={input:10000,output:1000,calls:100,hitRate:50};
 const compute=(data,filter={},u=usage)=>rankingRows(data.catalog,data.latestDay,
   {metric:'input',cycle:'cost',source:'all',...filter},u,modelPrices.price);
@@ -133,4 +133,88 @@ test('savings handle increases, ties, and sub-cent differences without rounding 
   const list=rankChanges(rows,'all','monthly');
   assert.equal(list.map(t=>t.place).join(','),'1,1,3,4,5');
   assert.equal(list.map(t=>t.m.id).join(','),'2,3,1,4,0');
+});
+
+const cumulative=(data,opts={},u=usage)=>rankChanges(compute(data,{
+  metric:'cumulative',from:'2026-04-01',to:'2026-06-30',...opts
+},u),'cumulative');
+test('cumulative ranking uses each day in the custom window and only a documented launch baseline',async()=>{
+  const data=await modelHistory.dataset();
+  modelPrices.configure({cny_per_usd:7},'USD');
+  const o3=(from,to)=>cumulative(data,{from,to}).find(t=>t.m.id==='o3')?.selected.last.totals;
+  const total=o3('2025-05-01','2025-06-30');
+  assert.equal(total.days,61);
+  near(total.base,61*10.25);
+  near(total.spent,40*10.25+21*2.05);
+  near(total.saved,172.2);
+  near(o3('2025-06-10','2025-06-10').saved,8.2);
+  near(o3('2025-07-01','2025-07-31').saved,8.2*31);
+  assert.equal(o3('2025-03-01','2025-03-31'),undefined);
+  assert.equal(cumulative(data).find(t=>t.m.id==='qwen-max'),undefined);
+  assert.equal(cumulative(data,{from:'2026-07-01'}).length,0);
+  assert.equal(cumulative(data,{to:'2026-02-29'}).length,0);
+  assert.equal(cumulative(data,{to:'2099-01-01'}).length,0);
+  assert.equal(cumulative(data,{source:'daily'}).length,0);
+});
+test('ranking and chart agree across tiers, partial coverage, filters, usage and currencies',async()=>{
+  const data=await modelHistory.dataset();
+  modelPrices.configure({cny_per_usd:7},'CNY');
+  const list=cumulative(data);
+  const amount=t=>t.selected.last.totals.saved;
+  assert.ok(list.length>20);
+  assert.equal(list.length,new Set(list.map(t=>t.m.id)).size);
+  for(const [i,t] of list.entries()){
+    const raw=data.catalog.find(row=>row.m.id===t.m.id);
+    const line=feeTrendLine(t.m,raw,{cycle:'cost',mode:'cumulative',source:'all',picks:new Map()},'',modelPrices.price,usage);
+    const trend=savingsInterval(line,'2026-04-01','2026-06-30',modelPrices.price);
+    near(amount(t),trend.range.last.totals.saved);
+    if(i)assert.ok(amount(list[i-1])>=amount(t));
+  }
+  const ds=list.find(t=>t.m.id==='deepseek-v4-pro');
+  assert.equal(ds.selected.last.totals.days,68);
+  near(amount(ds),454.65);
+  const opts={vendor:String(ds.m.vendor_id),category:ds.m.category};
+  const filtered=cumulative(data,opts);
+  assert.ok(filtered.length>0&&filtered.every(t=>t.m.vendor_id===ds.m.vendor_id&&t.m.category===ds.m.category));
+  assert.equal(cumulative(data,{...opts,category:'invalid'}).length,0);
+  const getDS=(dates,u)=>cumulative(data,{...opts,...dates},u).find(t=>t.m.id===ds.m.id);
+  near(amount(getDS({},{...usage,calls:200})),909.30);
+  assert.notEqual(amount(getDS({},{...usage,hitRate:0})),amount(ds));
+  assert.ok(cumulative(data,opts,{...usage,calls:0}).every(t=>amount(t)===0&&t.place===1));
+  assert.equal(getDS({to:'2026-08-31'}).selected.end,'2026-08-16');
+  assert.equal(getDS({from:'2026-08-18',to:'2026-08-31'}),undefined);
+  modelPrices.configure({cny_per_usd:7},'USD');
+  const usd=new Map(cumulative(data).map(t=>[t.m.id,amount(t)]));
+  for(const t of list)near(usd.get(t.m.id)*7,amount(t));
+  modelPrices.configure(null);
+  for(const native of ['USD','CNY']){
+    const group=cumulative(data,{native});
+    assert.ok(group.length&&group.every(t=>t.selected.last.price.code===native+'-fee'));
+  }
+});
+test('cumulative places preserve sub-cent precision, ties, zero and cost increases',()=>{
+  const rows=[-.3,.004,.0041,.0041,0].map((saved,i)=>({m:{id:String(i),name:String(i)},
+    windows:{cumulative:{last:{day:'2026-12-01',totals:{saved}}}}}));
+  const list=rankChanges(rows,'cumulative');
+  assert.equal(list.map(t=>t.place).join(','),'1,1,3,4,5');
+  assert.equal(list.map(t=>t.m.id).join(','),'2,3,1,4,0');
+});
+test('a temporary discount counts even if both ends of the selected range have the launch price',()=>{
+  const latestDay='2024-03-02';
+  const catalog=[[4,1,4],[4,7,4],[4,4,4]].map((amounts,i)=>{
+    const m={id:String(i),name:String(i)};
+    const events=amounts.map((input,j)=>({day:['2024-02-10','2024-02-29',latestDay][j],lane:'标准',
+      prices:{input},unit:'token',currency:'CNY',kind:j?'change':'launch',authority:'official'}));
+    return {m,series:archiveSeries(events,[],m.id)};
+  });
+  const data={catalog,latestDay};
+  modelPrices.configure({cny_per_usd:7},'CNY');
+  assert.equal(rankingDates(data,{}).from,'2024-02-10');
+  const week=rankingDates(data,{period:'7'});
+  assert.equal(week.from,'2024-02-25');
+  const ranked=cumulative(data,week,{...usage,output:0});
+  assert.equal(ranked.map(t=>t.m.id).join(','),'0,2,1');
+  assert.equal(ranked[0].selected.last.totals.days,7);
+  near(ranked[0].selected.last.totals.saved,6);
+  near(ranked[2].selected.last.totals.saved,-6);
 });

@@ -459,7 +459,7 @@ const modelCompare=(()=>{
       case 'apply':
         if(!draft.size)break;
         setSelection([...draft]);
-        if(chooseSavings&&st.view==='ranking')priceTrends.openSavings(modelRanking.cycle);
+        if(chooseSavings&&st.view==='ranking')modelRanking.openSavings();
         if(chooseTrends&&st.view==='prices'){
           priceTrends.fromHistory(modelHistory.current(),ids);
           priceTrends.setFees(chooseFees);
