@@ -10,6 +10,19 @@ const run=vm.runInNewContext(select('function defaultYear','function clearFilter
   select('function feed(','let frame;')+'\n({feed,defaultYear,inYear,jumpYear})',
   {st,years,latest:years[0],card:()=>'',when:m=>m,weekdays:[],render(){},updateMonth(){},$:()=>null});
 
+test('integration, community and migration evidence do not count as releases',()=>{
+  const state={};
+  const when=vm.runInNewContext(select('function when(m)','function notify(')+'\nwhen',{st:state});
+  for(const kind of ['模型卡记录','社区记录','接入记录','迁移记录','平台接入']){
+    const record={kind},m={events:[record],primary:record};
+    state.kind=kind==='平台接入'?'platform':'card';
+    assert.equal(when(m),record);
+    for(state.kind of ['release','api'])assert.equal(when(m),undefined);
+    const launch={kind:'API 上线',is_api:1};
+    m.events.push(launch);
+    for(state.kind of ['release','api'])assert.equal(when(m),launch);
+  }
+});
 test('timeline starts in 2023, while earlier records, annual comparison and bookmarks remain accessible',()=>{
   assert.equal(run.defaultYear(),'recent');
   assert.equal(run.inYear('2023-01','recent'),true);

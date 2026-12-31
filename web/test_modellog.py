@@ -222,10 +222,13 @@ class CollectorTests(unittest.TestCase):
         self.assertEqual(server.price_history()[item][-1]['days'],['2027-02-03'])
 
     def test_pending_price_refresh_does_not_publish_a_model_or_invent_dates(self):
+        code='CogVideoX-Demo'
+        with server.connect() as db:
+            db.execute("""INSERT INTO pending_api_specs(vendor_id,api_id,checked_on,api_price,price_url)
+                          VALUES(4,?,'2027-02-01','[]','https://example.com/pricing')""",(code,))
         cat=specs.read_catalog()
-        code='CogVideoX-Flash'
         self.assertIn(code,[p['api_id'] for p in cat['pending']])
-        doc='| 模型名称 | 单价 |\n|---|---|\n| CogVideoX-Flash | 1 元/次 |'
+        doc=f'| 模型名称 | 单价 |\n|---|---|\n| {code} | 1 元/次 |'
         rows=list(sources.jobs(cat)['glmpr'](lambda url:doc))
         self.assertEqual(rows[0][0],(4,code))
         with server.connect() as db:
@@ -236,6 +239,24 @@ class CollectorTests(unittest.TestCase):
             self.assertEqual(p['checked_on'],'2027-02-03')
             self.assertIn('1 元/次',p['api_price'])
             self.assertFalse(db.execute('SELECT 1 FROM models WHERE api_id=?',(code,)).fetchone())
+
+    def test_dated_evidence_keeps_api_launch_and_platform_dates_separate(self):
+        collect.history()
+        collect.history()
+        models={m['id']:m for m in server.catalog()['models']}
+        doubao=models['doubao-1-5-thinking-pro-m']
+        self.assertEqual([(e['date'],e['kind'],e['is_api']) for e in doubao['events']],
+                         [('2025-04','平台上线',1),('2025-04-21','平台接入',0)])
+        self.assertEqual(doubao['spec']['historical_price']['tables'][0]['rows'],
+                         [['标准','4.00','16.00'],['批量推理','2.00','8.00']])
+        for mid in ('seedance-2-0-mini','seedream-4-0-260415','cogvideox-2','cogvideox-flash',
+                    'cogview-3-flash','glm-4-airx','glm-4-assistant','glm-realtime-air',
+                    'glm-realtime-flash','rerank','i2v-01','t2v-01'):
+            row=models[mid]
+            self.assertTrue(specs.valid_tables(row['spec']['api_price']),mid)
+            self.assertFalse(any(e['is_api'] for e in row['events']),mid)
+            self.assertEqual(sum(e['is_primary'] for e in row['events']),1,mid)
+            self.assertNotIn(row['api_id'],[p['api_id'] for p in specs.read_catalog()['pending']])
 
     def test_dated_endpoints_do_not_collapse_into_the_family(self):
         table='<span>202609</span><table>'

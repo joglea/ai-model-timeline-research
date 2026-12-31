@@ -243,8 +243,11 @@ const modelCompare=(()=>{
   }
   function priceCell(m){
     const s=m.spec||{}, tariff=modelPrices.tariff(m),p=pricePreview(tariff.tables);
-    if(!p&&s.historical_price)return hint('历史报价 · '+s.historical_price.day)+
-      '<button data-quote="'+esc(m.id)+'" class="mc-price-btn">查看历史价表'+icon('chevron-right')+'</button>'+modelHistory.entry(m);
+    if(!p&&s.historical_price){
+      const past=s.historical_price;
+      return hint((past.label||'历史报价')+' · '+past.day)+
+        '<button data-quote="'+esc(m.id)+'" class="mc-price-btn">'+(past.label?'查看计费说明':'查看历史价表')+icon('chevron-right')+'</button>'+modelHistory.entry(m);
+    }
     if(!p)return modelHistory.entry(m)||missing;
     const ref=s.evidence?.api_price;
     const rows=modelPrices.rows(m);

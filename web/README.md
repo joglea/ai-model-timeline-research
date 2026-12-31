@@ -209,7 +209,7 @@ pm2 save
 - `input_types` 与 `output_types` 支持多种模态。若只能从用途推断，页面会标明“按任务归类”，对应证据等级为 5。模型卡的任务标签表示主要模态，未必包含全部可选模态。
 - `openness` 区分开放权重、未开放权重、只核实了 API 与未知。另有 `license`、`weights_url`、`features` 和 `availability`。公开权重不意味着公开训练数据，也不能单凭权重状态判断能否商用。
 - `api_price` 存放 JSON 表格，分别保留区域、币种、计价方式及阶梯条件。历史发售价仍在 `models.launch_price`。`price_history` 记录本站收录到的报价表版本，原始采集结果、来源或解析更正都可能产生新版本。记录时间不等同于调价生效时间。
-- `historical_price` 保留有日期的历史价表或免费试用说明，来源见 `evidence.historical_price`。模型列表可筛选“有历史价表”。历史金额单独保存在 `price_events` 供走势图使用，历史价表不写入当日观测，不参与当前费用计算。
+- `historical_price` 保留有日期的历史价表或计费说明，来源见 `evidence.historical_price`。模型列表可筛选“有历史计费资料”。对只有试用、套餐折扣或邀测规则的版本，`label` 说明资料类型。历史金额单独保存在 `price_events` 供走势图使用，历史资料不写入当日观测，不参与当前费用计算。
 - `pending_api_specs` 保存已有厂商报价、仍缺可靠日期的 API 名称。每日采集只按对应厂商的价表更新报价。核实日期并收录同厂商、同 API ID 的正式记录后，采集程序会在取得报价时移除对应待核项。
 - `evidence` 是按字段保存的来源、链接、优先级及记录日期。优先采用官网、模型卡和官方仓库。缺失项补充 [Models.dev](https://models.dev/)、[LiteLLM](https://github.com/BerriAI/litellm/blob/main/model_prices_and_context_window.json) 和 [OpenRouter](https://openrouter.ai/models) 的参考资料。已下线型号可能保留旧报价。第三方托管规格与厂商服务可能有差异。
 - `spec_log` 按检查项保留运行结果。按字段合并时失败的检查不清空旧数据，下一次会单独重试。若某个官网持续失败，应核对字段来源日期和该网站页面结构。缓存目录 `.spec-cache` 仅用于 HTTP 条件请求。
@@ -232,4 +232,4 @@ ORDER BY v.position, m.name;
 
 百炼和方舟的带日期快照分别保存。方舟常规对话上限取自文本生成表，评估任务的限制另有口径。MiniMax 语音、视频和歌曲保留原单位。Meta Model API 采用标准模式报价，按具体版本区分档位。自动检查失败时保留上次已采信的记录。
 
-[待核实名称](pending-api.csv)及快照中的 `pending_api_specs` 表保存本轮查到的官网报价与出处。名称可能为套餐、别名或独立版本，尚未确认时间或归属，暂不参与发布时间和排行榜统计。两个 CSV 文件均为核查日快照。
+[首发日待核清单](pending-api.csv)保留本轮 12 个型号的日期证据和交叉核验链接。它们已有可核的公开记录和厂商价表，进入目录后由常规采集更新，已从 `pending_api_specs` 移出。平台接入、迁移记录、SDK 示例与社区记录都不计入“模型发布”。若后续找到更早的官方发布日期，保留已有证据并补录单独的发布节点。

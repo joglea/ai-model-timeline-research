@@ -6,7 +6,7 @@ const icon = (name,cls='icon') => '<svg aria-hidden="true" class="'+cls+'"><use 
 const logo = v => icon(v.icon,'logo '+(['grok','openai','kimi-color','xiaomimimo'].includes(v.icon)?'mono':''));
 const ico = {全部:'layout-grid',语言:'messages-square',多模态:'boxes',图像:'image',视频:'video',音频:'audio-lines'};
 const tabs = {timeline:'发布时间线',list:'模型列表',prices:'价格历史',ranking:'降价排行',compare:'厂商对比',models:'模型对比',saved:'我的收藏'};
-const eventNames = {primary:'全部记录',release:'模型发布',api:'API 上线',weights:'权重发布日',platform:'平台上线',research:'研究发布',card:'模型卡记录'};
+const eventNames = {primary:'全部记录',release:'模型发布',api:'API 上线',weights:'权重发布日',platform:'平台上线',research:'研究发布',card:'模型卡与接入记录'};
 const weekdays = ['周日','周一','周二','周三','周四','周五','周六'];
 let db, byVendor, latest, years, saved, timer;
 const st = {view:'timeline', year:'', vendor:0, cat:'全部', kind:'primary', desc:true, query:''};
@@ -14,12 +14,15 @@ const toDate = d => d.replace(/-/g,'.');
 const findModel = id => db.models.find(m=>m.id===id);
 const dayDiff = (a,b) => a?.length===10 && b?.length===10 ? Math.round((Date.parse(a)-Date.parse(b))/86400000) : null;
 function when(m){
+  const records=['模型卡记录','社区记录','接入记录','迁移记录'];
+  const platforms=['平台上线','第三方上架','平台接入'];
   if(st.kind==='weights') return m.events.find(e=>e.kind==='开放权重');
   if(st.kind==='api') return m.events.find(e=>e.is_api);
   if(st.kind==='research') return m.events.find(e=>['研究发布','研究论文','技术报告','系统卡发布'].includes(e.kind));
-  if(st.kind==='platform') return m.events.find(e=>['平台上线','第三方上架'].includes(e.kind));
-  if(st.kind==='card') return m.events.find(e=>e.kind==='模型卡记录');
-  if(st.kind==='release') return m.events.find(e=>!['研究发布','研究论文','技术报告','系统卡发布','模型卡记录','API 下线','平台上线','第三方上架'].includes(e.kind));
+  if(st.kind==='platform') return m.events.find(e=>platforms.includes(e.kind));
+  if(st.kind==='card') return m.events.find(e=>records.includes(e.kind));
+  if(st.kind==='release') return m.events.find(e=>!records.includes(e.kind)&&!platforms.includes(e.kind)&&
+    !['研究发布','研究论文','技术报告','系统卡发布','API 下线'].includes(e.kind));
   return m.primary;
 }
 function notify(t){
@@ -262,7 +265,7 @@ function specPanel(m){
  }else if(!past)section+='<p class="spec-tip">尚未收录该版本的当前报价。</p>'+modelHistory.entry(m);
  if(past){
    const proof=ev.historical_price;
-   section+='<h4 class="fx-table-title">历史价表 · '+esc(toDate(past.day))+'</h4>'+
+   section+='<h4 class="fx-table-title">'+esc(past.label||'历史价表')+' · '+esc(toDate(past.day))+'</h4>'+
      '<div class="cost-source">'+refLink(proof.url,proof.source)+'</div>'+
      '<p class="spec-tip">'+esc(past.note)+' 历史记录仅供查阅，不计入当前费用。</p>'+
      (s.api_price?'':modelHistory.entry(m))+tablesHtml(past.tables);

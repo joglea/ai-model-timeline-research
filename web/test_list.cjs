@@ -21,6 +21,17 @@ test('historical tariffs can be found without being treated as live prices or co
   assert.equal(r.model.spec.historical_price.tables[0].rows.length,4);
   assert.equal(price(['单价 元/小时'],[['2.50']]).service.code,'CNY-hour');
 });
+test('non-monetary disclosures do not produce a zero price or enter the cost ranking',()=>{
+  for(const id of ['gemini-1-5-flash-8b-exp-0924','lyria-realtime-exp','qwen4-max-preview','seed-world-1-0-preview']){
+    const r=lookup(id);
+    assert.ok(r.model.spec.historical_price.label);
+    assert.ok(listMatch(r,{currency:'historical'}));
+    assert.ok(!listMatch(r,{currency:'priced'}));
+    assert.ok(!listMatch(r,{currency:'CNY-token'}));
+    assert.equal(r.rates.service,null);
+    assert.ok(r.cost?.single==null);
+  }
+});
 test('flat video and song fees stay separate from tokens and seconds',()=>{
   assert.equal(price(['单价 元/视频'],[['1.35']]).service.code,'CNY-video');
   assert.equal(price(['单价 美元 / 首'],[['$0.10']]).service.code,'USD-song');
