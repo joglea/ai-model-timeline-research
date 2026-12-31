@@ -4,6 +4,7 @@ import tempfile
 import threading
 import unittest
 from contextlib import closing
+from datetime import date, timedelta
 from http.client import HTTPConnection
 from pathlib import Path
 from unittest.mock import patch
@@ -112,6 +113,92 @@ class ShareTests(unittest.TestCase):
         self.assertNotIn("route", row)
         self.assertEqual(listing(browser2)["visits"], 0)
         self.assertEqual(listing({})["scans"], 2)
+        self.assertEqual(listing(browser1)["traffic"]["points"][-1]["scans"], 2)
+        self.assertEqual(listing(browser2)["traffic"]["visits"], 0)
+        self.assertEqual(listing(public)["traffic"]["points"], [])
+        by_id = self.request("/api/share-records?id="+one.split("/")[-1],headers=browser2)
+        self.assertEqual(json.loads(by_id[2])["traffic"]["points"], [])
+
+    @patch.object(share_records, "today", return_value=date(2028,3,1))
+    def test_traffic_windows_sort_and_filters(self, clock):
+        start = date(2027,11,1)
+        a,b,c = ("a"*16,"b"*16,"c"*16)
+        with closing(sqlite3.connect(server.CARDS)) as conn:
+            share_records.setup(conn)
+            with conn:
+                conn.execute("UPDATE share_tracking SET since=?", (start.isoformat(),))
+                for n, key in enumerate([a,b,c]+[str(i).zfill(16) for i in range(10)]):
+                    created = share_records.midnight(start.isoformat()) + n
+                    conn.execute("INSERT INTO cards VALUES(?,?,?,?,?,?,?)",(key,created,'#ranking',0,"row"+str(n),"",b"png"))
+                    conn.execute("INSERT INTO share_records VALUES(?,?,?,?,?,?)",
+                                 (key,created,"cost" if key==b else "ranking","mine",0,None if key==c else 0))
+            def opened(key, day, visits, qr):
+                clock.return_value=date.fromisoformat(day)
+                for i in range(visits):
+                    share_records.count_open(conn,key,i<qr)
+            opened(a,"2028-01-01",11,7)
+            opened(a,"2028-02-23",3,2)
+            opened(a,"2028-02-24",1,1)
+            opened(b,"2028-02-29",4,0)
+            opened(c,"2028-03-01",2,2)  # old images cannot attribute scans
+            clock.return_value=date(2028,3,1)
+        def get(params):
+            return share_records.listing(server.CARDS,params,"mine")
+        current=get("period=7&sort=visits")
+        self.assertEqual(current["pages"],2)
+        self.assertEqual(current["total"],13)
+        self.assertEqual(current["items"][0]["id"],b)
+        self.assertEqual(current["items"][0]["periodVisits"],4)
+        self.assertEqual(current["items"][1]["id"],c)
+        self.assertIsNone(current["items"][1]["periodScans"])
+        self.assertEqual(current["visits"],21)
+        trend=current["traffic"]
+        self.assertEqual((trend["start"],trend["end"]),("2028-02-24","2028-03-01"))
+        self.assertEqual([p["visits"] for p in trend["points"]],[1,0,0,0,0,4,2])
+        self.assertEqual((trend["visits"],trend["scans"]),(7,1))
+        self.assertEqual(get("period=7&page=2&sort=scans")["traffic"],trend)
+        self.assertEqual(get("sort=scans")["items"][0]["id"],a)
+        self.assertEqual(get("sort=scans&dir=asc&page=2")["items"][-1]["id"],c)
+        self.assertEqual(get("sort=totalVisits")["items"][0]["id"],a)
+        self.assertEqual(get("sort=totalScans&dir=asc&page=2")["items"][-1]["id"],c)
+        self.assertEqual(get("period=30")["traffic"]["visits"],10)
+        self.assertEqual(len(get("period=90")["traffic"]["points"]),90)
+        self.assertEqual(get("period=90")["traffic"]["visits"],21)
+        self.assertEqual(get("period=7&type=ranking")["traffic"]["visits"],3)
+        self.assertEqual(get("period=7&q=row0")["traffic"]["scans"],1)
+        self.assertEqual(get("period=7&id="+b)["traffic"]["visits"],4)
+        self.assertEqual(get("from=2028-01-01&period=90")["traffic"]["points"],[])
+        day=get("period=custom&start=2028-02-29&end=2028-02-29")
+        self.assertEqual(day["traffic"]["points"],[dict(day="2028-02-29",visits=4,scans=0)])
+        self.assertEqual(get("period=custom&start=2027-10-29&end=2027-11-02")["traffic"]["points"][0]["day"],"2027-11-01")
+        early=get("period=custom&start=2027-10-01&end=2027-10-10")
+        self.assertIsNone(early["traffic"]["visits"])
+        self.assertIsNone(early["items"][0]["periodVisits"])
+        for params in ("period=8","period=custom","period=custom&start=2028-02-30&end=2028-03-01",
+                       "period=custom&start=2028-03-01&end=2028-03-02",
+                       "period=custom&start=2028-03-01&end=2028-02-28","sort=bad","dir=bad","id=bad"):
+            with self.subTest(params=params), self.assertRaises(ValueError):
+                get(params)
+
+    def test_upgrade_and_atomic_daily_writes(self):
+        key="m"*16
+        with closing(sqlite3.connect(server.CARDS)) as conn:
+            share_records.setup(conn)
+            with conn:
+                conn.executescript("DROP TABLE share_daily; DROP TABLE share_tracking; PRAGMA user_version=1;")
+                conn.execute("INSERT INTO share_records VALUES(?,?,?,?,?,?)",(key,0,"price","mine",5,2))
+            share_records.setup(conn)
+            share_records.setup(conn)
+            self.assertEqual(conn.execute("SELECT COUNT(*) FROM share_daily").fetchone()[0],0)
+            self.assertEqual(conn.execute("SELECT visits,scans FROM share_records").fetchone(),(5,2))
+            conn.execute("CREATE TRIGGER reject BEFORE INSERT ON share_daily BEGIN SELECT RAISE(ABORT,'fail'); END;")
+            with self.assertRaises(sqlite3.DatabaseError):
+                share_records.count_open(conn,key,True)
+            self.assertEqual(conn.execute("SELECT visits,scans FROM share_records").fetchone(),(5,2))
+            conn.execute("DROP TRIGGER reject")
+            share_records.count_open(conn,key,True)
+            self.assertEqual(conn.execute("SELECT visits,scans FROM share_daily").fetchone(),(1,1))
+            self.assertEqual(conn.execute("SELECT visits,scans FROM share_records").fetchone(),(6,3))
 
     def test_filters_and_legacy_metadata(self):
         self.start_http()

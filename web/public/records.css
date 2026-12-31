@@ -97,3 +97,68 @@ dialog:has(.sr-detail){width:min(940px,95vw);padding:22px 22px 2px}
  .sr-dates input{font-size:12px}
  .sr-jump{font-size:12px}
 }
+
+/* Traffic is scoped by opening date, independently of the share creation filters. */
+.sr-trend{--sr-green:#008572;background:var(--panel);border:1px solid var(--border);border-radius:15px;padding:18px 22px 16px;margin:18px 0 22px;box-shadow:var(--shadow);scroll-margin-top:16px}
+[data-theme=dark] .sr-trend{--sr-green:#42cfb0}
+.sr-trend-top,.sr-list-head,.sr-sort,.sr-sort label,.sr-legend,.sr-legend span,.sr-range,.sr-numbers,.sr-scope{display:flex;align-items:center;gap:9px}
+.sr-trend-top,.sr-list-head,.sr-numbers{justify-content:space-between;flex-wrap:wrap}
+.sr-trend h2,.sr-list-head h2{font-size:18px;letter-spacing:-.3px;font-weight:660}
+.sr-range{gap:3px;border-radius:10px;background:var(--soft);padding:3px}
+.sr-range button{min-height:30px;border-radius:7px;color:var(--sub);font-size:13px;font-weight:550;padding-inline:13px}
+.sr-range button:hover,.sr-range button[aria-pressed=true]{color:var(--blue)}
+.sr-range button[aria-pressed=true]{background:var(--panel);box-shadow:0 1px 4px #142e5917}
+.sr-custom{margin-top:12px;justify-content:flex-end}
+.sr-custom button{color:var(--blue);font-size:13px}
+.sr-scope{font-size:13px;color:var(--sub);margin-top:12px;flex-wrap:wrap}
+.sr-scope span{overflow-wrap:anywhere}
+.sr-scope button{color:var(--blue)}
+.sr-legend{gap:8px 22px;flex-wrap:wrap;margin:9px 0 7px;font-size:13px;color:var(--sub)}
+.sr-legend b{color:var(--ink);font-size:19px;font-variant-numeric:tabular-nums}
+.sr-legend small{margin-left:auto;font-size:12px;color:var(--sub);display:flex;flex-wrap:wrap;gap:2px 12px}
+.sr-legend small span{white-space:nowrap}
+.sr-bar-label:before{content:"";width:10px;height:11px;border-radius:3px;background:var(--blue)}
+.sr-line-label:before{content:"";width:19px;height:10px;background:radial-gradient(circle at center,var(--sr-green) 4px,transparent 4.5px),linear-gradient(var(--sr-green),var(--sr-green)) center/100% 2px no-repeat}
+.sr-chart{position:relative;height:184px;cursor:crosshair;touch-action:pan-y;outline-offset:3px;user-select:none}
+.sr-chart svg{display:block;overflow:visible}
+.sr-chart text{fill:var(--sub);font:12px Inter,"Microsoft YaHei",sans-serif}
+.sr-chart .sr-gap{fill:var(--soft)}
+.sr-chart .sr-gridline{stroke:var(--line);fill:none}
+.sr-visit-bar{fill:var(--blue);opacity:.77}
+.sr-scan-line{fill:none;stroke:var(--sr-green);stroke-width:2.5;stroke-linejoin:round}
+.sr-scan-dot{fill:var(--sr-green);stroke:var(--panel);stroke-width:1}
+.sr-guide{position:absolute;top:12px;bottom:26px;pointer-events:none;border-left:1px dashed var(--sub)}
+.sr-tooltip{position:absolute;top:13px;padding:10px 13px;border-radius:9px;background:var(--panel);border:1px solid var(--line);box-shadow:0 4px 18px #0011351c;color:var(--sub);pointer-events:none;font-size:12px;line-height:1.7}
+.sr-tooltip strong{display:block;color:var(--ink)}
+.sr-no-days{padding:35px 6px;text-align:center;color:var(--quiet);font-size:13px}
+.sr-list-head small{color:var(--sub);font-weight:450;font-size:13px;margin-left:5px}
+.sr-sort{gap:7px;color:var(--sub);font-size:13px}
+.sr-sort select{color:var(--ink);font-size:13px;padding:0 8px;height:35px;background:var(--panel);border:1px solid var(--border);border-radius:9px}
+.sr-sort button{height:35px}
+.sr-list-head+.sr-note{margin:7px 0 14px}
+.sr-numbers{margin-top:14px;padding-top:12px;border-top:1px solid var(--border)}
+.sr-metrics{display:grid;grid-template-columns:auto auto auto;gap:4px 13px}
+.sr-metrics .sr-counts{display:contents}
+.sr-metrics small{align-self:center;font-size:12px}
+.sr-metrics .icon{height:14px;width:14px}
+.sr-numbers button{font-size:12px;color:var(--blue);gap:5px;min-height:32px}
+.sr-numbers button .icon{width:15px;height:15px}
+.sr-numbers button:hover{text-decoration:underline}
+@media(max-width:690px){
+ .sr-trend{padding:14px;margin:14px 0}
+ .sr-trend h2,.sr-list-head h2{font-size:16px}
+ .sr-range{width:100%}
+ .sr-range button{flex:1;padding:0;font-size:12px;white-space:nowrap}
+ .sr-legend{margin:12px 0 6px;gap:2px 16px}
+ .sr-legend small{width:100%;font-size:11px}
+ .sr-legend b{font-size:17px}
+ .sr-chart text{font-size:11px}
+ .sr-sort label{font-size:0;gap:0}
+ .sr-sort select,.sr-sort button{font-size:12px;height:32px;min-height:32px;padding-inline:6px}
+ .sr-custom label{font-size:0}
+ .sr-custom input{font-size:12px}
+ .sr-custom button{min-height:32px}
+ .sr-numbers{gap:4px 8px}
+ .sr-numbers .sr-metrics{column-gap:9px}
+ .sr-counts span{gap:4px}
+}
