@@ -11,6 +11,11 @@ const {models}=JSON.parse(file('ModelLog.html').match(/const snapshot=(\{.+\});\
 const records=models.map(m=>listRecord({...m,primary:m.events.find(e=>e.is_primary)}));
 const lookup=id=>records.find(r=>r.model.id===id);
 const price=(head,rows,caption='')=>listRates([{head,rows,caption}]);
+test('flat video and song fees stay separate from tokens and seconds',()=>{
+  assert.equal(price(['单价 元/视频'],[['1.35']]).service.code,'CNY-video');
+  assert.equal(price(['单价 美元 / 首'],[['$0.10']]).service.code,'USD-song');
+  assert.equal(price(['单价 元/首'],[['1.0']]).service.code,'CNY-song');
+});
 test('lengths keep declared and extended limits distinct',()=>{
   assert.equal(listTokens('128K'),128000);
   assert.equal(listTokens('1,048,576'),1048576);

@@ -190,6 +190,60 @@ class CollectorTests(unittest.TestCase):
             self.assertEqual(db.execute("SELECT count(*) FROM price_observations").fetchone()[0],observed)
             self.assertFalse(db.execute('PRAGMA foreign_key_check').fetchall())
 
+    def test_dated_endpoints_do_not_collapse_into_the_family(self):
+        table='<span>202609</span><table>'
+        for code in ['doubao-seed-2-1-pro-260915','doubao-seed-2-1-pro-260628']:
+            table+=f'<tr><td>字节跳动</td><td>{code}</td><td>语言</td><td>新发布</td><td>新模型</td></tr>'
+        entries=list(feeds.ark(table+'</table>'))
+        self.assertEqual([e.name for e in entries],['Seed 2.1 Pro','Seed 2.1 Pro · 260915'])
+        models=[dict(id=e.api,name=e.name,vendor_id=3,api_id=e.api) for e in entries]
+        doc='## 文本生成能力\n|[doubao-seed-2-1-pro-260915](https://example.com) |上下文窗口: 1024K |\n'
+        doc+='|[doubao-seed-2-1-pro-260628](https://example.com) |上下文窗口: 256K |\n'
+        doc+='## 决策评估能力\n|[doubao-seed-2-1-pro-260915](https://example.com) |上下文窗口: 128K |\n'
+        rows=sources.ark_specs(models,'https://example.com/a.md',lambda _:doc)
+        ctx={m:v['context_len'] for m,_,_,_,v in rows if 'context_len' in v}
+        self.assertEqual([ctx[e.api] for e in entries],['256K','1024K'])
+        self.assertEqual([e.api for e in feeds.qwen('<h3>2026-06-10</h3><h4>qwen-plus-2026-06-08</h4>'
+                '<h4>qwen-plus-latest</h4><h4>text-embedding-v4</h4>')],['qwen-plus-2026-06-08','text-embedding-v4'])
+
+    def test_model_specific_document_sections(self):
+        doc=''.join('<table>Model code '+chr(96)+code+chr(96)+'\nSupported data types\n**Input token limit**\n'+size+'</table>'
+                    for code,size in [('gemini-a','100'),('gemini-b','200')])
+        row=next(sources.google('b','gemini-b','https://example.com/test.md',lambda _:doc))
+        self.assertEqual(row[-1]['max_input'],'200')
+        doc=''.join('[tab] '+code+'\n> [card] 最大输出Tokens\n>\n> '+size+'\n'
+                    for code,size in [('GLM-4-Air','16K'),('GLM-4-AirX','4K')])
+        row=next(sources.glm('x','glm-4-airx','https://example.com/test.md',lambda _:doc))
+        self.assertEqual(row[-1]['max_output'],'4K')
+
+    def test_media_price_scopes(self):
+        models=[dict(id=n,vendor_id=6,name=n,api_id=None) for n in ('Speech-2.8','Music-2.5','Music-2.5+','I2V-01-Director')]
+        doc=('|计费项|模型|单价 元/万字符|\n|同步|speech-2.8-hd|3.50|\n|同步|speech-2.8-turbo|2.00|\n\n'
+             '|模型|单价 元/首|\n|Music-2.5+（已下线）|1.00|\n\n'
+             '|模型|功能|单价 元/视频|\n|I2V-01 / I2V-01-Director|图生视频|1.5|')
+        prices={mid:fields['api_price'][0] for mid,_,_,_,fields in
+                sources.china_sheets(6,models,'https://example.com/prices.md',lambda _:doc)}
+        self.assertNotIn('Music-2.5',prices)
+        self.assertEqual(len(prices['Speech-2.8']['rows']),2)
+        self.assertEqual(prices['Music-2.5+']['head'][-1],'单价 元/首')
+        self.assertEqual(prices['I2V-01-Director']['rows'][0][-1],'1.5')
+
+    def test_muse_versions_and_shared_google_prices(self):
+        ids=['muse-ember-1.0','muse-ember-1.1','muse-ember-1.2']
+        models=[dict(id=n,vendor_id=12,name=n,api_id=n) for n in ids]
+        def grid(values):
+            return '| Usage | Standard mode (per 1M tokens) |\n| Cached input | $0.01 |\n| Input | $'+values+' |\n| Output | $5 |\n'
+        doc='\n### Muse Ember\n\n'
+        for version,price in zip(ids,['1','2']):
+            doc+='Version '+chr(96)+version+chr(96)+' rates:\n\n'+grid(price)+'\n'
+        rows=sources.meta_cost(models,'https://example.com/rates.md',lambda _:doc)
+        self.assertEqual({mid:v['api_price'][0]['rows'][0][0] for mid,_,_,_,v in rows},
+                         {'muse-ember-1.0':'$1','muse-ember-1.1':'$2'})
+        variants=[dict(id=n,vendor_id=10,name=n,api_id=n) for n in ['a','b','c']]
+        doc='\n## Live\n'+', '.join('['+chr(96)+n+chr(96)+'](/docs/models/'+n+')' for n in ['a','b'])
+        doc+='<table><tr><th>Feature</th><th>Paid Tier</th></tr><tr><td>Input price</td><td>$2</td></tr></table>'
+        self.assertEqual([r[0] for r in sources.google_price(variants,'https://example.com/p.md',lambda _:doc)],['a','b'])
+
     def test_price_tables(self):
         grid=next(sources.html_tables('<table><tr><th>id</th><th>rate</th></tr><tr><td rowspan="2">a</td><td>1</td></tr><tr><td>2</td></tr></table>'))
         self.assertEqual(grid[-1],['a','2'])

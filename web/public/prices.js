@@ -32,7 +32,8 @@ function listRates(tables){
     const kind=/百万(?:文本|音频|图像)?\s*tokens?|(?:^|\W)1?M\s+tokens?|MTok/i.test(basis)?'token':
       /张|\bimage\b/i.test(basis)?'image':/秒|\bsecond\b/i.test(basis)?'second':
       /分钟|\bmin(?:ute)?\b/i.test(basis)?'minute':/万字符/.test(basis)?'chars':
-      /小时/.test(basis)?'hour':/元\s*\/次|^次$/.test(basis)?'call':/每个音色/.test(basis)?'voice':null;
+      /小时/.test(basis)?'hour':/元\s*\/次|^次$/.test(basis)?'call':/每个音色/.test(basis)?'voice':
+      /元\s*\/\s*首/.test(basis)?'song':/元\s*\/\s*视频/.test(basis)?'video':null;
     if(!kind||(side==='cached'&&kind!=='token'))return;
     if(!explicit && tail && !/^[（(]/.test(tail))return;
     if((base.match(/\$/g)||[]).length>1 && !/^\s*\(text\b/i.test(tail)&&!explicit)return;
@@ -70,7 +71,7 @@ function listRates(tables){
 }
 
 // The quoted unit never changes. Only convert the money attached to that unit.
-const billingUnits={token:'百万 tokens',image:'张',second:'秒',minute:'分钟',chars:'万字符',hour:'小时',call:'次',voice:'个音色'};
+const billingUnits={token:'百万 tokens',image:'张',second:'秒',minute:'分钟',chars:'万字符',hour:'小时',call:'次',voice:'个音色',song:'首',video:'条视频'};
 const priceCurrencies={CNY:'人民币',USD:'美元'};
 const listUnits=Object.fromEntries(Object.entries(billingUnits).flatMap(([key,unit])=>
   Object.entries(priceCurrencies).map(([ccy,name])=>[ccy+'-'+key,name+' / '+unit])));

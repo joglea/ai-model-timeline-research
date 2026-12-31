@@ -128,9 +128,9 @@ def qwen(raw):
             day=line if re.fullmatch(r'20\d\d-\d\d-\d\d',line) else ''
             continue
         key=line.lower()
-        if not day or not re.fullmatch(r'(?:qwen|qwq|qvq|wan\d)[a-z0-9.-]+',key):continue
+        if not day or not re.fullmatch(r'(?:qwen|qwq|qvq|wan\d|text-embedding-|happywan)[a-z0-9.-]*',key):continue
         key=re.sub(r'-(?:us|intl|cn|eu|sg)$','',key)
-        if re.search(r'(?:-latest|-\d{4}-\d\d-\d\d|-\d{4,8})$',key):continue
+        if re.search(r'(?:-latest|-\d{4,8})$',key):continue
         if key in rows and day>=rows[key].day:continue
         parts=[]
         for x in n.itersiblings():
@@ -138,7 +138,8 @@ def qwen(raw):
             if x.tag in ('div','p'):parts.append(text(x))
             if len(parts)>=4:break
         desc=next((brief(s) for s in parts if len(s)>20 and not s.startswith('服务部署范围') and brief(s)),'')
-        rows[key]=Entry(qname(key),day,'平台上线',classify(key,' '.join(parts)[:78]),key,desc,is_api=True)
+        category='视频' if key.startswith('happywan') else classify(key,' '.join(parts)[:78])
+        rows[key]=Entry(qname(key),day,'平台上线',category,key,desc,is_api=True)
     yield from rows.values()
 
 def qwen_repo(raw):
@@ -163,16 +164,24 @@ def ark(raw):
         key=cols[1].lower()
         if not re.fullmatch(r'(?:doubao|seed|skylark)[a-z0-9_.-]+',key):continue
         ver=cols[4] if current.startswith('2024') else cols[3]
-        if '新发布' not in ver and '首次' not in ver:continue
+        if not re.search('新发布|首次|新版本|版本更新|^更新$',ver):continue
         base=re.sub(r'-\d{6}$','',key)
-        if base in records and current>=records[base].day:continue
+        if key in records and current>=records[key].day:continue
         name=base.removeprefix('doubao-') if base.startswith('doubao-seed') else base
         name=re.sub(r'(?<!\d)(\d+)-(\d+)(?=-|$)',r'\1.\2',name)
         name=' '.join(x.upper() if re.fullmatch(r'\d+k|i2v|t2v|i2i',x) else x.capitalize() for x in name.split('-'))
         name=name.replace('Seed3d','Seed3D').replace('Seededit','SeedEdit')
         desc=brief(cols[-1]) if len(cols)>4 else ''
-        records[base]=Entry(name,current,'邀测' if '邀测' in ver else '平台上线',classify(name,cols[2]),key,desc,is_api='邀测' not in ver)
-    yield from records.values()
+        kind='邀测' if '邀测' in ver else '版本更新' if '更新' in ver else '平台上线'
+        records[key]=Entry(name,current,kind,classify(name,cols[2]),key,desc,is_api='邀测' not in ver)
+    # Preserve existing family names for the initial release. Later dated IDs
+    # have their own limits and must not overwrite the original API snapshot.
+    seen=set()
+    for code,e in sorted(records.items(),key=lambda item:(item[1].kind=='版本更新',item[1].day,item[0])):
+        if e.name in seen and re.search(r'-\d{6}$',code):
+            e=Entry(e.name+' · '+code[-6:],e.day,e.kind,e.category,code,e.summary,is_api=e.is_api)
+        else:seen.add(e.name)
+        yield e
 
 def meta(raw):
     for a in html.fromstring(raw).xpath('//a[contains(@href,"/blog/")]'):

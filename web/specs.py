@@ -111,6 +111,11 @@ def update(db, results, now):
     changed=0
     for mid,(values,ev) in work.items():
         prev=old.get(mid,{})
+        # A publisher tariff confirms API access at some point. It says
+        # nothing about weight distribution or whether an old endpoint is live.
+        if not values['openness'] and ev.get('api_price',{}).get('rank',0)>=75:
+            values['openness']='提供 API，权重未核实'
+            ev['openness']={**ev['api_price'],'rank':5}
         if mid in quoted:
             price_log.observe(db,mid,values['api_price'],ev['api_price'],now)
         diff=any(values[k]!=prev.get(k) for k in FIELDS)

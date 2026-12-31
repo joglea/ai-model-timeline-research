@@ -48,8 +48,8 @@ def html_tables(s):
             for td in tr.xpath('./td|./th'):
                 while (ri,col) in spans:col+=1
                 v=clean(' '.join(td.itertext()))
-                for a in range(min(int(td.get('rowspan') or 1),500)):
-                    for b in range(min(int(td.get('colspan') or 1),40)):
+                for a in range(min(int((td.get('rowspan') or '1').strip('{}')),500)):
+                    for b in range(min(int((td.get('colspan') or '1').strip('{}')),40)):
                         spans[ri+a,col+b]=v
                 col+=int(td.get('colspan') or 1)
             row=[]
@@ -157,6 +157,8 @@ def openai(mid,api,url,get):
                 translate={'Input':'输入','Output':'输出','Cached input':'缓存输入','Quality':'质量','1M tokens':'百万 tokens'}
                 grid[1:]=[[translate.get(x,x) for x in r] for r in grid[1:]]
             price.append(table(head,grid[1:],{'Text tokens':'文本','Image tokens':'图像','Audio tokens':'音频'}.get(heading,heading)))
+    if not price and api=='omni-moderation-latest' and 'Moderation models are free' in s:
+        price=[table(['计费说明'],[['免费']],'内容审核')]
     yield row(mid,100,'OpenAI 模型文档',url[:-3],context_len=ctx,max_output=out,max_input=inp,
         input_types=kinds(find('Input modalities: (.+)',s)),output_types=kinds(find('Output modalities: (.+)',s)),
         availability={'Deprecated':'已弃用','Shut down':'已下线'}.get(status,status),
@@ -164,21 +166,40 @@ def openai(mid,api,url,get):
 
 def google(mid,api,url,get):
     s=get(url)
+    deprecated='**Deprecated:**' in s[:760]
     if key(api) not in key(s[:2400]):return
+    # The streaming endpoint can be the second table even on its own page.
+    tables=[t for t in re.findall(r'(?is)<table\b.*?</table>',s) if 'Model code' in t]
+    if len(tables)>1:
+        match=next((t for t in tables if chr(96)+api+chr(96) in t.split('Supported data types')[0]),None)
+        if not match:return
+        s=match
     it=find(r'\*\*Inputs?\*\*\s*([^\n*]+)',s)
     ot=find(r'\*\*Outputs?\*\*\s*([^\n*]+)',s)
     inp=find(r'\*\*Input token limit\*\*\s*([\d,]+)',s)
     out=find(r'\*\*Output token limit\*\*\s*([\d,]+)',s)
     if it or inp or out:
         yield row(mid,100,'Google AI Studio',url[:-3],max_input=inp,max_output=out,
-            input_types=kinds(it),output_types=kinds(ot),availability='已弃用' if '**Deprecated:**' in s[:760] else None)
+            input_types=kinds(it),output_types=kinds(ot),availability='已弃用' if deprecated else None)
 
 def google_price(ms,url,get):
     names=index(ms,10)
     for part in get(url).split('\n## ')[1:]:
         code=find(r'\[.([\w.-]+).\]\(/docs/models/',part[:420])
-        mid=names.get(key(code))
-        if not mid or '<table>' not in part:continue
+        if code and code.startswith('lyria-') and '<table>' in part:
+            codes=re.findall(r'\[\x60(lyria-[\w.-]+)\x60\]',part[:420])
+            grid=next(html_tables(part[part.index('<table>'):]),[])
+            for model in codes:
+                mid=names.get(key(model))
+                for cells in grid[1:]:
+                    if not mid or not cells[0].startswith('Lyria ') or 'per song' not in cells[-1]:continue
+                    if key(cells[0].split(' (')[0])!=key(model):continue
+                    yield row(mid,100,'Google Gemini API 价格',url[:-3],
+                        api_price=[table(['模型','单价 美元 / 首'],[[cells[0],cells[-1].split()[0]]],'标准付费档')])
+            continue
+        codes=re.findall(r'\[\x60([\w.-]+)\x60\]\(/docs/models/',part[:420])
+        mids=list(dict.fromkeys(names[key(n)] for n in codes if key(n) in names))
+        if not mids or '<table>' not in part:continue
         grid=next(html_tables(part[part.index('<table>'):].split('</table>')[0]+'</table>'),None)
         if not grid or 'Paid' not in grid[0][-1]:continue
         rows=[]
@@ -187,8 +208,9 @@ def google_price(ms,url,get):
             if not re.search('input|output|generat|price|per (image|second)',r[0],re.I) or re.search('cach|ground|tool',r[0],re.I):continue
             rows.append([r[0].replace('Input price','输入').replace('Output price','输出').replace('(including thinking tokens)','（含思考）'),r[-1]])
         if rows:
-            yield row(mid,100,'Google Gemini API 价格',url[:-3],
-                api_price=[table(['计费项',grid[0][-1].replace('Paid Tier, per 1M tokens in USD','美元 / 百万 tokens')],rows,'标准付费档')])
+            for mid in mids:
+                yield row(mid,100,'Google Gemini API 价格',url[:-3],
+                    api_price=[table(['计费项',grid[0][-1].replace('Paid Tier, per 1M tokens in USD','美元 / 百万 tokens')],rows,'标准付费档')])
 
 def claude(ms,url,get):
     names=index(ms,9)
@@ -224,9 +246,90 @@ def glm(mid,api,url,get):
     def card(field):
         return find(r'\[card\] '+field+r'(?: Tokens)?\s*\n[> ]*\n[> ]+([^\n]+)',s)
     if key(api) not in key(s[:2400]):return
-    if card('输入模态') or card('上下文窗口'):
+    tabs=re.split(r'\[tab\]\s+',s)
+    if any(t.lower().startswith('glm-') for t in tabs[1:]):
+        s=next((t for t in tabs[1:] if t and key(t.split()[0])==key(api)),'')
+    if card('输入模态') or card('上下文窗口') or card('最大输出') or card('最大输出Tokens'):
         yield row(mid,100,'智谱模型文档',url[:-3],input_types=kinds(card('输入模态')),
-          output_types=kinds(card('输出模态')),context_len=tokens(card('上下文窗口')),max_output=tokens(card('最大输出')))
+          output_types=kinds(card('输出模态')),context_len=tokens(card('上下文窗口')),max_output=tokens(card('最大输出') or card('最大输出Tokens')))
+
+def meta_models(ms,url,get):
+    names=index(ms,12)
+    for grid in md_tables(get(url)):
+        if grid[0][:3]!=['Model ID','Input','Output']:continue
+        for r in grid[1:]:
+            if len(r)!=len(grid[0]):continue
+            for code in r[0].split(','):
+                mid=names.get(key(code))
+                if not mid:continue
+                yield row(mid,100,'Meta Model API 模型列表',url[:-3],
+                    context_len=tokens(r[-1]) if grid[0][-1]=='Context window' else None,
+                    input_types=kinds(r[1].replace('voice clips','audio')),
+                    output_types={'Boxes and masks':'检测框、分割掩码','Audio, with a transcript':'音频、文本'}.get(r[2],kinds(r[2])))
+
+def meta_cost(ms,url,get):
+    names=index(ms,12)
+    for section in get(url).split('\n### ')[1:]:
+        title=section.splitlines()[0].strip()
+        if not title.startswith(('Muse ','Segment Anything Model ')):continue
+        for match in re.finditer(r'(?m)^(?:\|[^\n]+\|\s*$\n?)+',section):
+            grid=next(md_tables(match[0]),None)
+            if not grid:continue
+            header=grid[0]
+            # The sentence immediately introducing the table names the exact
+            # endpoints. Ember 1.0 and 1.1 have separate tables under one heading.
+            intro=section[:match.start()].strip().splitlines()[-1]
+            ids=re.findall(r'\x60(muse-[\w.-]+)\x60',intro)
+            if header==['Model','Usage','Price']:
+                for code,usage,value in grid[1:]:
+                    mid=names.get(key(code))
+                    if mid and value.endswith(' per image'):
+                        yield row(mid,100,'Meta Model API 定价',url[:-3],
+                                  api_price=[table(['单价'],[[value.split()[0]+' / 张']],'美元 / 张')])
+                continue
+            if header[0]!='Usage':continue
+            if 'per 1M tokens' in header[1]:
+                values={r[0]:r[1:] for r in grid[1:]}
+                if not {'Input','Output','Cached input'}<=values.keys():continue
+                columns=['输入','输出','缓存命中']
+                costs=[list(r) for r in zip(values['Input'],values['Output'],values['Cached input'])]
+                if len(costs)>1:
+                    if len(costs)!=2 or 'Up to 200K' not in header[1] or 'Over 200K' not in header[2]:continue
+                    columns=['输入长度',*columns]
+                    costs=[['≤ 200K',*costs[0]],['> 200K',*costs[1]]]
+                tariff=table(columns,costs,'标准模式 · 美元 / 百万 tokens')
+            elif header==['Usage','Price']:
+                if not ids:
+                    code={'Muse Voice Transcribe':'muse-voice-transcribe-1.0',
+                          'Muse Realtime Voice':'muse-realtime-voice-1.0',
+                          'Segment Anything Model 3.1':'sam-3.1'}.get(title)
+                    if not code:continue
+                    ids=[code]
+                rows=[[item,amount.replace(' per hour',' / 小时').replace(' per minute',' / 分钟')
+                       .replace(' per second',' / 秒')] for item,amount in grid[1:]]
+                tariff=table(['计费项','单价'],rows,'美元')
+            else:continue
+            for code in ids:
+                mid=names.get(key(code))
+                if mid:yield row(mid,100,'Meta Model API 定价',url[:-3],api_price=[tariff])
+
+def minimax_models(ms,url,get):
+    names=index(ms,6)
+    for grid in html_tables(get(url)):
+        if grid[0][:2]!=['模型名称','上下文窗口']:continue
+        for r in grid[1:]:
+            mid=names.get(key(r[0]))
+            if mid and tokens(r[1]):
+                yield row(mid,96,'MiniMax 文本生成',url[:-3],context_len=tokens(r[1]))
+
+def minimax_status(ms,url,get):
+    names=index(ms,6)
+    for grid in md_tables(get(url)):
+        if grid[0]!=['模型名称','类型','状态']:continue
+        for r in grid[1:]:
+            mid=names.get(key(r[0]))
+            if mid and len(r)==3:
+                yield row(mid,100,'MiniMax 模型列表',url[:-3],availability=r[2])
 
 def china_sheets(v,ms,url,get):
     groups=defaultdict(list)
@@ -234,8 +337,15 @@ def china_sheets(v,ms,url,get):
     s=get(url)
     for grid in (html_tables(s.split('### 模型海外')[0]) if v==7 else md_tables(s)):
         h=grid[0]
+        if v==6 and minimax_media(grid,names,groups):continue
         if v==11:
             for r in grid[1:]:
+                if h==['Model','Cost'] and len(r)==2:
+                    mid=names.get(key(r[0]))
+                    value=re.fullmatch(r'(\$[\d.]+) / (image|sec)',r[1])
+                    if mid and value:
+                        unit='张' if value[2]=='image' else '秒'
+                        groups[mid,('单价',),'美元 / '+unit].append([value[1]+' / '+unit])
                 code=find(r'Speech to Speech \((grok-voice-[\d.]+)\)',r[0])
                 mid=names.get(key(code))
                 if mid and len(r)==2:
@@ -249,11 +359,15 @@ def china_sheets(v,ms,url,get):
             if len(r)!=len(h):continue
             col=1 if v==7 and '推理类型' in h[0] else 0
             code=re.split(r'\s|[（(]',r[col])[0]
+            if v==11:
+                code={'grok-4.20-0309-reasoning':'grok-4.20',
+                      'grok-4.20-multi-agent-0309':'grok-4.20-multi-agent'}.get(code,code)
             mid=names.get(key(code))
             if not mid:continue
             fields={}
             if v==4:
                 if '上下文' in h:fields['context_len']=tokens(r[h.index('上下文')])
+                if '上下文长度' in h:fields['context_len']=tokens(r[h.index('上下文长度')])
                 if '输入模态' in h:fields['input_types']=kinds(r[h.index('输入模态')])
             if v==11:fields['context_len']=tokens(r[1])
             if fields:yield row(mid,91,SITE[v],url[:-3],**fields)
@@ -261,6 +375,13 @@ def china_sheets(v,ms,url,get):
             if v==11:h=['模型与条件','上下文','输入','缓存输入','输出'] if len(h)==5 else h
             caption={4:'智谱开放平台',6:'MiniMax 国内',7:'国内 · 元 / 百万 tokens' if len(r)>2 else '国内',11:'美元 / 百万 tokens'}[v]
             groups[mid,tuple(h),caption].append(r)
+    if v==7:
+        for line in s.splitlines():
+            if '限时免费' not in line:continue
+            for code in re.findall(r'\bmimo-v[\w.-]+',line):
+                mid=names.get(key(code))
+                if mid and '-tts' in code:
+                    groups[mid,('计费说明',),'小米 MiMo 语音合成'].append(['限时免费'])
     if v==6:
         for grid in html_tables(s):
             if '输出分辨率' not in grid[0]:continue
@@ -269,6 +390,31 @@ def china_sheets(v,ms,url,get):
                 if mid and '¥' in str(r):
                     groups[mid,tuple(grid[0][1:]),'MiniMax 国内'].append(r[1:])
     yield from prices(groups,SITE[v],url[:-3])
+
+def minimax_media(grid,names,groups):
+    """The domestic media sheets quote per song, video, image or character, not text tokens."""
+    head=grid[0]
+    if head[0]=='模型' and '图片输出' in head[-1]:
+        for r in grid[1:]:
+            mid=names.get(key(r[0].split()[0]))
+            if mid and len(r)==len(head):
+                groups[mid,tuple(head),'MiniMax 国内 · 图片生成'].append(r)
+        return True
+    if head[-1] not in ('单价 元/视频','单价 元/张','单价 元/首','单价 元/万字符'):return False
+    speech=head[:2]==['计费项','模型']
+    if not speech and head[0]!='模型':return False
+    for r in grid[1:]:
+        if len(r)!=len(head) or not re.fullmatch(r'\d+(?:\.\d+)?',r[-1]):continue
+        raw=r[1 if speech else 0]
+        for code in re.split(r'\s+/\s+|\s+(?=image-)',raw):
+            name=code.split('（')[0]
+            mid=names.get(key(name))
+            if speech and not mid:
+                mid=names.get(key(re.sub('-(hd|turbo)$','',name)))
+            if not mid:continue
+            cols=('模型', '调用方式' if speech else '规格',head[-1])
+            groups[mid,cols,'MiniMax 国内'].append([code,r[0] if speech else (r[1] if len(r)>2 else '—'),r[-1]])
+    return True
 
 SITE={4:'智谱 API 定价',6:'MiniMax 开放平台',7:'小米 MiMo 定价',11:'Grok 定价'}
 
@@ -357,7 +503,7 @@ def ali_cost(ms,url,get):
         cols=[j for j,n in enumerate(head) if j>0 and not re.search('免费|额度|权益|有效期|说明',n)]
         for r in grid[1:]:
             if len(r)!=len(head):continue
-            code=find(r'^((?:qwen|wan|qwq|qvq)[\w.-]+)',r[0])
+            code=find(r'^((?:qwen|wan|qwq|qvq|text-embedding-|happywan)[\w.-]*)',r[0])
             mid=names.get(key(code))
             if not mid:continue
             if any(len(r[j])>118 for j in cols):continue
@@ -373,27 +519,53 @@ def ali_cost(ms,url,get):
 def ark_specs(ms,url,get):
     names=index(ms,3)
     s=get(url)
-    for block in re.split(r'(?=^\|\[doubao-)',s,flags=re.M):
-        code=find(r'^\|\[([\w.-]+)\]',block)
-        mid=names.get(key(code))
-        if not mid:continue
-        block=block.split('\n\n')[0]
+    # The same ID appears in several task tables. Only the text generation table
+    # describes its normal chat limits (the evaluation endpoint can be shorter).
+    sections={part.splitlines()[0]:part for part in re.split(r'^## ',s,flags=re.M)[1:] if part.strip()}
+    def blocks(section):
+        for block in re.split(r'(?=^\|\s*\[doubao-)',section,flags=re.M):
+            code=find(r'^\|\s*\[([\w.-]+)\]',block)
+            mid=names.get(key(code))
+            if mid:yield mid,clean(block.split('\n\n')[0])
+    vision={mid for mid,_ in blocks(sections.get('视觉理解能力',''))}
+    audio={mid for mid,_ in blocks(sections.get('音频理解能力',''))}
+    for mid,block in blocks(sections.get('文本生成能力',s if not sections else '')):
         val=lambda t:find(t+r'[：:]\s*([\d,.]+[KM]?)',block)
+        inputs='文本'+('、图像' if mid in vision else '')+('、音频' if mid in audio else '')
+        yield row(mid,99,'火山方舟模型列表',url[:-3],input_types=inputs,output_types='文本',
+                  availability='即将下线' if '即将下线' in block else None)
         if val('上下文窗口') or val('最大输出'):
             yield row(mid,100,'火山方舟模型列表',url[:-3],context_len=val('上下文窗口'),max_output=val('最大输出'),max_input=val('最大输入'))
+    for section in ('视频生成能力','图片生成能力','音频生成能力','3D 生成能力','向量化能力'):
+        for mid,block in blocks(sections.get(section,'')):
+            if section=='向量化能力':
+                yield row(mid,99,'火山方舟模型列表',url[:-3],
+                          context_len=find(r'多模态向量化\s*\|\s*(\d+K)',block),
+                          input_types=kinds(find(r'支持\s*([^|]+?)输入',block)),output_types='向量')
+                continue
+            media={'视频生成能力':'视频','图片生成能力':'图像','音频生成能力':'音频','3D 生成能力':'3D 模型'}[section]
+            inputs=[]
+            if re.search('文生|文本生成|全模态参考',block):inputs.append('文本')
+            if re.search('图生|首帧|首尾帧|图片编辑|图文|交互编辑|全模态参考',block):inputs.append('图像')
+            if re.search('视频翻配|编辑视频|延长视频|全模态参考',block):inputs.append('视频')
+            if re.search('音频分轨|参考音频|全模态参考',block):inputs.append('音频')
+            yield row(mid,99,'火山方舟模型列表',url[:-3],input_types='、'.join(inputs),output_types=media)
     for block in s.split('**模型 ID**')[1:]:
         mid=names.get(key(clean(block.split('**输入**')[0])))
         if mid:yield row(mid,100,'火山方舟模型列表',url[:-3],input_types=kinds(find(r'\*\*输入\*\*\s*(.+)',block)),output_types=kinds(find(r'\*\*输出\*\*\s*(.+)',block)))
 
 def ark_cost(ms,url,get):
-    names={key(re.sub(r'-\d{6}$','',m['api_id'] or m['name'])):m['id'] for m in ms if m['vendor_id']==3}
+    names=defaultdict(list)
+    for m in ms:
+        if m['vendor_id']==3:
+            names[key(re.sub(r'-\d{6}$','',m['api_id'] or m['name']))].append(m['id'])
     groups=defaultdict(list)
     body=get(url)
     sections=re.split(r'^### ',body,flags=re.M)
     for mode,g in ((clean(part.splitlines()[0]),grid) for part in sections if part.strip() for grid in md_tables(part)):
         h=g[0]
         if not h[0].startswith('模型'):continue
-        mid=None
+        targets=[]
         if '条件' in h and len(h) in (7,8):
             head=('输入长度（K）','非音频输入','音频输入','非音频命中','音频命中','输出')
             caption='方舟 · '+mode+' · 元 / 百万 tokens'
@@ -406,8 +578,8 @@ def ark_cost(ms,url,get):
         else:continue
         for r in g[1:]:
             if len(r)<len(head)+1:continue
-            if r[0] and r[0]!='^^':mid=names.get(key(r[0]))
-            if mid:groups[mid,head,caption].append(r[1:1+len(head)])
+            if r[0] and r[0]!='^^':targets=names.get(key(r[0]),[])
+            for mid in targets:groups[mid,head,caption].append(r[1:1+len(head)])
     yield from prices(groups,'火山方舟定价',url[:-3],94)
 
 
@@ -505,7 +677,7 @@ def router(ms,url,get):
             input_types=kinds(str(arch.get('input_modalities'))),output_types=kinds(str(arch.get('output_modalities'))),
             api_price=price)
 
-AUTHORS={1:'deepseek-ai',2:'Qwen',4:'zai-org',5:'moonshotai',6:'MiniMaxAI',
+AUTHORS={1:'deepseek-ai',2:'Qwen',3:'ByteDance-Seed',4:'zai-org',5:'moonshotai',6:'MiniMaxAI',
          7:'XiaomiMiMo',8:'openai',10:'google',11:'xai-org',12:'meta-llama'}
 ALIASES={
  'gemma2b':'gemma-2b','gemma7b':'gemma-7b','gemma29b':'gemma-2-9b','gemma227b':'gemma-2-27b',
@@ -552,6 +724,11 @@ def config(mid,url,get):
         yield row(mid,65,'官方仓库 · 架构配置',url.replace('/raw/','/blob/'),position_limit=f'{size:,}')
 
 URLS={
+  "metam":"https://dev.meta.ai/docs/models.md",
+  "metap":"https://dev.meta.ai/docs/pricing-rate-limits.md",
+  "minitext":"https://platform.minimax.cn/docs/guides/text-generation.md",
+  "minimodels":"https://platform.minimax.cn/docs/faq/models.md",
+  "hfuByteDance-Seed":"https://huggingface.co/api/models?author=ByteDance-Seed&limit=1000&expand[]=cardData&expand[]=config&expand[]=pipeline_tag&expand[]=tags",
   "mmom":"https://mimo.mi.com/docs/zh-CN/quick-start/summary/model.md",
   "alira":"https://help.aliyun.com/zh/model-studio/newly-released-models.md",
   "devdata": "https://models.dev/api.json",
@@ -604,6 +781,23 @@ def ali_news(ms,url,get):
         code=section.splitlines()[0].strip()
         mid=names.get(key(code))
         if not mid:continue
+        # These are the publisher's task labels. More specific I/O tables win.
+        tags='、'.join(re.findall(r'update-tag">([^<]+)<',section.split('<hr')[0][:700]))
+        hints=None
+        if '文本向量' in tags:hints=('文本','向量')
+        elif '语音识别' in tags:hints=('音频','文本')
+        elif '语音合成' in tags and 'voice-' not in code:hints=('文本','音频')
+        elif '图片生成' in tags:
+            if 'edit' in code or '-i2i' in code:hints=('文本、图像','图像')
+            elif 'image' in code or '-t2i' in code:hints=('文本','图像')
+        elif '视频生成' in tags:
+            if '-t2v' in code:hints=('文本','视频')
+            elif '-i2v' in code or '-kf2v' in code:hints=('文本、图像','视频')
+        elif '视觉理解' in tags and not re.search('embedding|rerank|image',code):
+            hints=('文本、图像','文本')
+        elif '文本生成' in tags and 'omni' not in code:hints=('文本','文本')
+        if hints:
+            yield row(mid,25,'百炼上架公告 · 主要模态',url[:-3],input_types=hints[0],output_types=hints[1])
         text=' '.join(html.fromstring(section.split('<hr')[0][:700]).text_content().split()) if '<p>' in section[:700] else ''
         length=find(r'(?:支持|具备|扩展至|长达|提供)\s*([0-9,.]+[KM])\s*(?:tokens?)?\s*(?:上下文|长上下文)',text)
         out=find(r'最大输出(?:长度)?(?:为|支持|提升至|达到)?\s*([0-9,.]+[KM])',text)
@@ -618,6 +812,7 @@ def jobs(cat):
     ms=cat['models']
     jobs={'catalog':lambda get:listed(cat)}
     sites={'mmom':mimo,'alira':ali_news,'clmodels':claude,'clprice':claude_cost,'aipricemd':google_price,'kmd':kimi,'dsprice':deepseek,
+           'minitext':minimax_models,'minimodels':minimax_status,'metam':meta_models,'metap':meta_cost,
            'atext-generation-model':ali_specs,'aomni':ali_specs,'aembedding-rerank-model':ali_specs,
            'aliprice':ali_cost,'arklist':ark_specs,'arkmd':ark_cost,
            'devdata':modelsdev,'llmcost':litellm,'ortr':router}
