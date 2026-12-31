@@ -250,9 +250,9 @@ const modelCompare=(()=>{
     }
     if(!p)return modelHistory.entry(m)||missing;
     const ref=s.evidence?.api_price;
-    const rows=modelPrices.rows(m);
+    const rows=modelPrices.rows(m),lines=modelPrices.serviceLines(m);
     const notes=p.notes.filter(text=>!/(美元|人民币|元\s*\/|每百万|USD|CNY)/i.test(text));
-    return (rows?'<div class="mc-rates fx-rows">'+rows+'</div>':hint('报价条件较复杂，未计入排序'))+
+    return (rows?'<div class="mc-rates fx-rows">'+rows+'</div>':lines?lines.map(esc).join('<br>'):hint('报价条件较复杂，未计入排序'))+
       (tariff.blocked?hint('超出报价区间，单价展示首档'):rows&&notes.length?hint(notes.join(' · ')):'')+
       (ref&&ref.rank<=55?hint(ref.source):'')+
       '<button data-quote="'+esc(m.id)+'" class="mc-price-btn">'+(rows?'查看原价':'查看报价')+icon('chevron-right')+'</button>'+modelHistory.entry(m);

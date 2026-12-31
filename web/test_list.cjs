@@ -32,6 +32,26 @@ test('non-monetary disclosures do not produce a zero price or enter the cost ran
     assert.ok(r.cost?.single==null);
   }
 });
+test('free services and separate audio/video prices display without inventing a token rate',()=>{
+  for(const id of ['cogvideox-flash','cogview-3-flash']){
+    const r=lookup(id);
+    assert.equal(modelPrices.serviceLines(r.model).join(''),'免费');
+    assert.equal(r.cost.reason,'免费');
+    assert.equal(r.rates.service,null);
+  }
+  const air=lookup('glm-realtime-air').model,flash=lookup('glm-realtime-flash').model;
+  assert.equal(modelPrices.serviceLines(air).join(' '),'音频 ¥0.3/分钟 视频 ¥2.1/分钟');
+  assert.equal(modelPrices.serviceLines(flash).join(' '),'音频 ¥0.18/分钟 视频 ¥1.2/分钟');
+  assert.equal(modelPrices.cost(air).reason,'按分钟计费');
+  assert.equal(modelPrices.rates(air).service,null);
+  modelPrices.configure({cny_per_usd:6},'USD');
+  assert.equal(modelPrices.serviceLines(air).join(' '),'音频 $0.05/分钟 视频 $0.35/分钟');
+  modelPrices.configure(null,'CNY');
+  for(const value of ['限时免费','免费体验','音频：0.1 元/分钟']){
+    const model={spec:{api_price:[{head:['单价'],rows:[[value]]}]}};
+    assert.equal(modelPrices.serviceLines(model),undefined);
+  }
+});
 test('flat video and song fees stay separate from tokens and seconds',()=>{
   assert.equal(price(['单价 元/视频'],[['1.35']]).service.code,'CNY-video');
   assert.equal(price(['单价 美元 / 首'],[['$0.10']]).service.code,'USD-song');

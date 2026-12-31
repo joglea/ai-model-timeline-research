@@ -118,13 +118,28 @@ const modelPrices=(()=>{
     cache=new WeakMap();
   }
   function price(raw){return convertRate(raw,currency(),quote?.cny_per_usd);}
+  // A free endpoint or two distinct minute prices cannot supply a single sortable token rate.
+  function serviceNote(tables){
+    if(tables?.length!==1||tables[0].rows?.length!==1)return;
+    const {head,rows:[row]}=tables[0];
+    const value=row[head.indexOf('单价')];
+    if(!value||head.some((k,i)=>!['模型名称','简介','规格','支持模态','单价'].includes(k)&&
+      !(k==='Batch API 定价'&&row[i]==='不支持')))return;
+    if(value==='免费')return {reason:'免费',lines:['免费']};
+    const pair=value.match(/^音频[：:]\s*(\d+(?:\.\d+)?)\s*元\/分钟[；;]\s*视频[：:]\s*(\d+(?:\.\d+)?)\s*元\/分钟$/);
+    if(!pair)return;
+    const perMinute=v=>amount(price({amount:Number(v),code:'CNY-minute'}))+'/分钟';
+    return {reason:'按分钟计费',lines:['音频 '+perMinute(pair[1]),'视频 '+perMinute(pair[2])]};
+  }
   function pricing(m){
     if(!cache.has(m)){
       const usage=apiCost.usage;
       const tariff=selectTariff(m.spec?.api_price,usage?.input??0);
       const raw=listRates(tariff.tables);
       const rates=Object.fromEntries(Object.entries(raw).map(([side,p])=>[side,price(p)]));
-      cache.set(m,{tariff,rates,cost:calculateRequest(m,rates,usage,tariff)});
+      const note=!tariff.blocked&&!Object.values(raw).some(Boolean)&&serviceNote(tariff.tables);
+      const cost=note?{reason:note.reason}:calculateRequest(m,rates,usage,tariff);
+      cache.set(m,{tariff,rates,cost,lines:note?.lines});
     }
     return cache.get(m);
   }
@@ -199,6 +214,7 @@ const modelPrices=(()=>{
   }
   return {init,configure,currency,choose,price,rates,unit,amount,info,rows,strip,launch,
     restoreCurrency:value=>{if(Object.hasOwn(priceCurrencies,value))configure(quote,value);},
+    serviceLines:m=>pricing(m).lines,
     cost:m=>pricing(m).cost,tariff:m=>pricing(m).tariff,invalidate:()=>{cache=new WeakMap();},
     bounds:f=>priceBounds(f,currency(),quote?.cny_per_usd)};
 })();

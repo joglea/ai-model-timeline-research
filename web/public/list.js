@@ -189,6 +189,9 @@ const modelList=(()=>{
       return '<td colspan="2" class="ml-service"><button data-quote="'+esc(m.id)+'" class="ml-quote"><span>'+esc(past.label||'历史价表')+'</span><small>'+esc(past.day)+'</small></button></td>';
     }
     if(!input&&!output&&m.spec?.api_price?.length){
+      const lines=modelPrices.serviceLines(m);
+      if(lines)return '<td colspan="2" class="ml-service"><button data-quote="'+esc(m.id)+'" class="ml-quote"><span>'+
+        lines.map(esc).join('<br>')+'</span></button></td>';
       return '<td colspan="2" class="ml-service">'+(service?'<span class="ml-service-label">单价</span>'+rateCell(m,service):
         '<button data-quote="'+esc(m.id)+'" class="ml-complex">查看报价 '+icon('chevron-right')+'</button>')+'</td>';
     }
