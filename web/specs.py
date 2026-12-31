@@ -20,13 +20,14 @@ import spec_sources
 LOG = logging.getLogger('modellog')
 CACHE = server.ROOT / '.spec-cache'
 FIELDS = ('context_len','max_input','max_output','input_types','output_types','openness',
-          'license','weights_url','api_price','availability','position_limit','features')
+          'license','weights_url','api_price','availability','position_limit','features','historical_price')
 DDL = """
 CREATE TABLE IF NOT EXISTS model_specs (
  model_id TEXT PRIMARY KEY REFERENCES models(id) ON DELETE CASCADE,
  context_len TEXT, max_input TEXT, max_output TEXT, input_types TEXT, output_types TEXT,
  openness TEXT, license TEXT, weights_url TEXT, api_price TEXT, availability TEXT,
- position_limit TEXT, features TEXT, evidence TEXT NOT NULL, updated_at TEXT NOT NULL
+ position_limit TEXT, features TEXT, evidence TEXT NOT NULL, updated_at TEXT NOT NULL,
+ historical_price TEXT
 );
 CREATE TABLE IF NOT EXISTS spec_log (
  id INTEGER PRIMARY KEY, source TEXT NOT NULL, checked_at TEXT NOT NULL, status TEXT NOT NULL,
@@ -38,6 +39,8 @@ def setup():
     with server.connect() as db:
         db.executescript(DDL)
         db.execute('BEGIN IMMEDIATE')
+        if 'historical_price' not in {r[1] for r in db.execute('PRAGMA table_info(model_specs)')}:
+            db.execute('ALTER TABLE model_specs ADD COLUMN historical_price TEXT')
         price_log.setup(db)
 
 def dump(a):
@@ -45,7 +48,21 @@ def dump(a):
 
 def read_catalog():
     # Preserve any existing hand-curated fields, including historical launch prices.
-    return server.catalog(False,details=False)
+    cat=server.catalog(False,details=False)
+    # Undated IDs participate only in the vendor's tariff lookup. A tuple can
+    # never collide with a model ID or produce a timeline/price observation.
+    with server.connect() as db:
+        if db.execute("SELECT 1 FROM sqlite_schema WHERE name='pending_api_specs'").fetchone():
+            cat['pending']=[dict(id=(v,api),vendor_id=v,name=api,api_id=api) for v,api in
+                            db.execute("SELECT vendor_id,api_id FROM pending_api_specs")]
+    return cat
+
+def valid_tables(tables):
+    return isinstance(tables,list) and bool(tables) and all(
+        isinstance(t,dict) and isinstance(t.get('head'),list) and t['head'] and
+        isinstance(t.get('rows'),list) and t['rows'] and
+        all(isinstance(row,list) and len(row)==len(t['head']) for row in t['rows'])
+        for t in tables)
 
 def fetch(url):
     """Conditional requests for individual specs. Only use cached bodies on HTTP 304."""
@@ -92,6 +109,12 @@ def update(db, results, now):
                    (name,now,'error' if err else 'ok',len({o[0] for o in observations}),err))
         if err:continue
         for mid,priority,label,url,fields in observations:
+            if isinstance(mid,tuple):
+                price=fields.get('api_price')
+                if priority>=75 and valid_tables(price):
+                    db.execute("""UPDATE pending_api_specs SET api_price=?, price_url=?, checked_on=?
+                               WHERE vendor_id=? AND api_id=?""",(dump(price),url,now[:10],*mid))
+                continue
             if mid not in work:
                 row=old.get(mid,{})
                 work[mid]=({k:row.get(k) for k in FIELDS},json.loads(row.get('evidence','{}')))
@@ -101,12 +124,20 @@ def update(db, results, now):
                 before=evidence.get(k,{})
                 if before.get('rank',0)>priority:continue
                 if before.get('rank')==priority and before.get('date')==now and before.get('url','')<url:continue
-                if k=='api_price':
-                    if not isinstance(value,list) or not value or not all(
-                        isinstance(t,dict) and t.get('head') and t.get('rows') for t in value):
-                        continue
-                    quoted.add(mid)
-                values[k]=dump(value) if k=='api_price' else str(value)
+                if k in ('api_price','historical_price'):
+                    historical=k=='historical_price'
+                    if historical:
+                        if not isinstance(value,dict) or value.get('authority') not in ('official','archive','report','directory'):
+                            continue
+                        try:day=datetime.strptime(value.get('day',''),'%Y-%m-%d').date().isoformat()
+                        except (TypeError,ValueError):continue
+                        if day!=value['day'] or day>now[:10]:continue
+                    tables=value.get('tables') if historical else value
+                    if not valid_tables(tables):continue
+                    # An archived sheet never starts or extends a daily price series.
+                    if not historical:quoted.add(mid)
+                    value=dump(value)
+                values[k]=str(value)
                 evidence[k]={'source':label,'url':url,'rank':priority,'date':now}
     changed=0
     for mid,(values,ev) in work.items():
@@ -125,6 +156,11 @@ def update(db, results, now):
             VALUES({','.join('?' for _ in range(len(cols)+1))})
             ON CONFLICT(model_id) DO UPDATE SET {','.join(k+'=excluded.'+k for k in cols)}""",
             (mid,*values.values(),dump(ev),now if diff else prev['updated_at']))
+    if db.execute("SELECT 1 FROM sqlite_schema WHERE name='pending_api_specs'").fetchone():
+        db.execute("""DELETE FROM pending_api_specs AS p WHERE EXISTS (
+            SELECT 1 FROM models m JOIN model_specs s ON s.model_id=m.id
+            WHERE m.vendor_id=p.vendor_id AND m.api_id=p.api_id COLLATE NOCASE
+            AND s.api_price IS NOT NULL)""")
     return changed
 
 def run(get=fetch, retry=None):

@@ -400,7 +400,7 @@ def minimax_media(grid,names,groups):
             if mid and len(r)==len(head):
                 groups[mid,tuple(head),'MiniMax 国内 · 图片生成'].append(r)
         return True
-    if head[-1] not in ('单价 元/视频','单价 元/张','单价 元/首','单价 元/万字符'):return False
+    if head[-1] not in ('单价 元/视频','单价 元/张','单价 元/首','单价 元/万字符','单价 元/小时'):return False
     speech=head[:2]==['计费项','模型']
     if not speech and head[0]!='模型':return False
     for r in grid[1:]:
@@ -818,7 +818,13 @@ def jobs(cat):
            'devdata':modelsdev,'llmcost':litellm,'ortr':router}
     for name,v in [('glmpr',4),('miniprice',6),('mimd',7),('xpm',11)]:
         sites[name]=partial(china_sheets,v)
-    for name,fn in sites.items():jobs[name]=partial(fn,ms,URLS[name])
+    for name,fn in sites.items():
+        candidates=ms
+        if name in ('glmpr','miniprice','arkmd'):
+            # A newly published model takes precedence over its undated entry.
+            known={(m['vendor_id'],key(m['api_id'] or m['name'])) for m in ms}
+            candidates=ms+[p for p in cat.get('pending',[]) if (p['vendor_id'],key(p['api_id'])) not in known]
+        jobs[name]=partial(fn,candidates,URLS[name])
     for v,org in AUTHORS.items():
         jobs['hf:'+org]=partial(hf,ms,v,org,URLS['hfu'+org])
     manifest=json.loads(Path(__file__).with_name('spec_pages.json').read_text(encoding='utf8'))

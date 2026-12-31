@@ -25,7 +25,8 @@ function listMatch(r,f,q,savedOnly){
   if(f.outputLimit==='unknown'?r.outputLimit!==null:f.outputLimit&&!(r.outputLimit>=+f.outputLimit))return false;
   if(f.inType&&!s.input_types?.split('、').includes(f.inType)||f.outType&&!s.output_types?.split('、').includes(f.outType))return false;
   if(f.currency==='priced')return !!s.api_price?.length;
-  if(f.currency==='unpriced')return !s.api_price?.length;
+  if(f.currency==='historical')return !!s.historical_price;
+  if(f.currency==='unpriced')return !s.api_price?.length&&!s.historical_price;
   if(f.currency){
     const rates=f.side?[r.rates[f.side]]:Object.keys(priceSides).map(k=>r.rates[k]);
     return rates.some(p=>p?.code===f.currency&&(!f.low||p.amount>=+f.low)&&(!f.high||p.amount<=+f.high));
@@ -74,7 +75,7 @@ const modelList=(()=>{
     return '<label class="select ml-filter '+(value?'ml-chosen':'')+'"><span>'+esc(value?prefix+name:name)+'</span>'+icon('chevron-down')+
       '<select aria-label="筛选'+label+'" data-ml-field="'+field+'">'+options(data,value,label)+'</select></label>';
   }
-  const priceLabel=()=>filter.currency==='priced'?'有报价':filter.currency==='unpriced'?'无报价':units[modelPrices.bounds(filter).currency];
+  const priceLabel=()=>({priced:'有报价',historical:'有历史价表',unpriced:'无报价'})[filter.currency]||units[modelPrices.bounds(filter).currency];
   const shortBound=v=>v===''?'':String(Number(Number(v).toPrecision(8)));
   function advancedActive(){
     return ['from','to','inType','outType','outputLimit','open','saved'].filter(k=>filter[k]).length;
@@ -101,7 +102,7 @@ const modelList=(()=>{
   function priceDialog(){
     const active=modelPrices.bounds(filter);
     const amount=(label,k)=>field(label,k,'<input ~ type="number" step="any" min="0" value="'+esc(shortBound(active[k]))+'" placeholder="不限">');
-    const html=menu('计价方式','currency',{'':'全部模型',priced:'有 API 报价',unpriced:'无 API 报价',...units},active.currency)+
+    const html=menu('计价方式','currency',{'':'全部模型',priced:'有 API 报价',historical:'有历史价表',unpriced:'无 API 报价',...units},active.currency)+
       '<div id="ml-money">'+menu('计费项','side',{'':'任一计费项',input:'输入价',output:'输出价',service:'服务单价'})+
       '<div class="ml-fields">'+amount('最低价（含）','low')+amount('最高价（含）','high')+'</div></div>'+
       '<p class="ml-copy">选择计费单位后可限制价格区间。'+(modelPrices.currency()?'各厂商报价统一按'+priceCurrencies[modelPrices.currency()]+'筛选，切换币种时上下限也会换算。':'暂无汇率，按原币种分别筛选。')+'输入价不含缓存优惠，未区分输入输出的报价列为服务单价。明确的输入长度阶梯按用量匹配。</p>';
@@ -183,6 +184,9 @@ const modelList=(()=>{
   }
   function priceCells(r){
     const m=r.model,{input,output,service}=r.rates;
+    if(!m.spec?.api_price?.length&&m.spec?.historical_price){
+      return '<td colspan="2" class="ml-service"><button data-quote="'+esc(m.id)+'" class="ml-quote"><span>历史价表</span><small>'+esc(m.spec.historical_price.day)+'</small></button></td>';
+    }
     if(!input&&!output&&m.spec?.api_price?.length){
       return '<td colspan="2" class="ml-service">'+(service?'<span class="ml-service-label">单价</span>'+rateCell(m,service):
         '<button data-quote="'+esc(m.id)+'" class="ml-complex">查看报价 '+icon('chevron-right')+'</button>')+'</td>';

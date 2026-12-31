@@ -243,7 +243,13 @@ function specPanel(m){
  section+='<h3>开源与许可</h3><div class="props specs">'+item('openness',s.openness)+(s.license?item('license',s.license):'')+'</div>';
  if(s.weights_url)section+='<div class="spec-tip">'+refLink(s.weights_url,'官方模型仓库')+'</div>';
  if(isOpen(m))section+='<p class="spec-tip">开放权重不代表训练数据与代码全部公开，商用和再分发请核对许可。</p>';
- const pricing=ev.api_price;
+ const tablesHtml=tables=>tables.map((t,i)=>{
+    const body='<div class="cost-grid" tabindex="0"><table><thead><tr>'+t.head.map(k=>'<th>'+esc(k)+'</th>').join('')+'</tr></thead><tbody>'+
+     t.rows.map(r=>'<tr>'+r.map(x=>'<td>'+esc(x)+'</td>').join('')+'</tr>').join('')+'</tbody></table></div>';
+    return i?'<details class="cost-extra"><summary>'+esc(t.caption||'其他计费项')+'</summary>'+body+'</details>':
+     (t.caption?'<p class="cost-label">'+esc(t.caption)+'</p>':'')+body;
+   }).join('');
+ const pricing=ev.api_price, past=s.historical_price;
  section+='<h3>API 价格</h3>';
  if(s.api_price){
    const summary=modelPrices.rows(m,true);
@@ -251,18 +257,19 @@ function specPanel(m){
    section+=modelHistory.entry(m);
    const tariff=modelPrices.tariff(m);
    if(summary)section+='<div class="fx-detail"><div class="mc-rates fx-rows">'+summary+'</div><p>'+esc(tariff.blocked?'超出可估算范围，展示首档':tariff.band||'基础报价')+' · '+(modelPrices.currency()?'按'+priceCurrencies[modelPrices.currency()]+'显示':'原币显示')+'，完整计价条件见下方原价表</p></div>';
-   section+='<h4 class="fx-table-title">原始报价</h4>';
-   section+=s.api_price.map((t,i)=>{
-    const body='<div class="cost-grid" tabindex="0"><table><thead><tr>'+t.head.map(k=>'<th>'+esc(k)+'</th>').join('')+'</tr></thead><tbody>'+
-     t.rows.map(r=>'<tr>'+r.map(x=>'<td>'+esc(x)+'</td>').join('')+'</tr>').join('')+'</tbody></table></div>';
-    return i?'<details class="cost-extra"><summary>'+esc(t.caption||'其他计费项')+'</summary>'+body+'</details>':
-     (t.caption?'<p class="cost-label">'+esc(t.caption)+'</p>':'')+body;
-   }).join('');
+   section+='<h4 class="fx-table-title">原始报价</h4>'+tablesHtml(s.api_price);
    section+='<p class="spec-tip">展示最近收录的报价。地区、上下文长度和调用模式可能影响费用。历史报价不代表当前仍可调用。</p>';
- }else section+='<p class="spec-tip">尚未收录该版本的当前报价。</p>'+modelHistory.entry(m);
+ }else if(!past)section+='<p class="spec-tip">尚未收录该版本的当前报价。</p>'+modelHistory.entry(m);
+ if(past){
+   const proof=ev.historical_price;
+   section+='<h4 class="fx-table-title">历史价表 · '+esc(toDate(past.day))+'</h4>'+
+     '<div class="cost-source">'+refLink(proof.url,proof.source)+'</div>'+
+     '<p class="spec-tip">'+esc(past.note)+' 历史记录仅供查阅，不计入当前费用。</p>'+
+     (s.api_price?'':modelHistory.entry(m))+tablesHtml(past.tables);
+ }
  const bySource=new Map();
  for(const [k,e] of Object.entries(ev)){
-   if(k==='api_price'||k==='weights_url')continue;
+   if(k==='api_price'||k==='historical_price'||k==='weights_url')continue;
    const key=e.url+'|'+e.source;
    if(!bySource.has(key))bySource.set(key,{...e,fields:[]});
    bySource.get(key).fields.push(specNames[k]);

@@ -11,6 +11,16 @@ const {models}=JSON.parse(file('ModelLog.html').match(/const snapshot=(\{.+\});\
 const records=models.map(m=>listRecord({...m,primary:m.events.find(e=>e.is_primary)}));
 const lookup=id=>records.find(r=>r.model.id===id);
 const price=(head,rows,caption='')=>listRates([{head,rows,caption}]);
+test('historical tariffs can be found without being treated as live prices or costs',()=>{
+  const r=lookup('dall-e-3');
+  assert.ok(listMatch(r,{currency:'historical'}));
+  assert.ok(!listMatch(r,{currency:'unpriced'}));
+  assert.ok(!listMatch(r,{currency:'priced'}));
+  assert.equal(r.rates.service,null);
+  assert.ok(!r.cost?.single);
+  assert.equal(r.model.spec.historical_price.tables[0].rows.length,4);
+  assert.equal(price(['单价 元/小时'],[['2.50']]).service.code,'CNY-hour');
+});
 test('flat video and song fees stay separate from tokens and seconds',()=>{
   assert.equal(price(['单价 元/视频'],[['1.35']]).service.code,'CNY-video');
   assert.equal(price(['单价 美元 / 首'],[['$0.10']]).service.code,'USD-song');

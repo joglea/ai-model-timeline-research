@@ -1,5 +1,6 @@
 {
  "4o-image-generation": {},
+ "asr-1-0": {},
  "autoglm-phone-9b": {},
  "autoglm-phone-9b-multilingual": {},
  "babbage-002": {
@@ -31,6 +32,7 @@
   "config": "https://huggingface.co/zai-org/chatglm3-6b-base/raw/main/config.json"
  },
  "clip": {},
+ "codegeex-4": {},
  "codegeex2": {},
  "codegeex4-all-9b": {
   "config": "https://huggingface.co/zai-org/codegeex4-all-9b/raw/main/config.json"
@@ -55,6 +57,10 @@
  "cogvideox1-5": {},
  "cogvideox1-5-5b": {},
  "cogvideox1-5-5b-i2v": {},
+ "cogview-4": {
+  "code": "cogview-4",
+  "page": "https://docs.bigmodel.cn/cn/guide/models/image-generation/cogview-4.md"
+ },
  "cogview3-plus-3b": {},
  "cogview4-6b": {},
  "cogvlm2-llama3-chat-19b": {},
@@ -258,6 +264,15 @@
   "config": "https://huggingface.co/deepseek-ai/deepseek-vl2-tiny/raw/main/config.json"
  },
  "diffusiongemma-26b-a4b-it": {},
+ "doubao-embedding-vision-250615": {},
+ "embedding-2": {
+  "code": "embedding-2",
+  "page": "https://docs.bigmodel.cn/cn/guide/models/embedding/embedding-2.md"
+ },
+ "embedding-3": {
+  "code": "embedding-3",
+  "page": "https://docs.bigmodel.cn/cn/guide/models/embedding/embedding-3.md"
+ },
  "embeddinggemma-2": {},
  "embeddinggemma-300m": {},
  "functiongemma-270m-it": {},
@@ -533,6 +548,14 @@
   "config": "https://huggingface.co/zai-org/GLM-4.1V-9B-Thinking/raw/main/config.json"
  },
  "glm-4-1v-thinking": {},
+ "glm-4-1v-thinking-flash": {
+  "code": "glm-4.1v-thinking-flash",
+  "page": "https://docs.bigmodel.cn/cn/guide/models/vlm/glm-4.1v-thinking.md"
+ },
+ "glm-4-1v-thinking-flashx": {
+  "code": "glm-4.1v-thinking-flashx",
+  "page": "https://docs.bigmodel.cn/cn/guide/models/vlm/glm-4.1v-thinking.md"
+ },
  "glm-4-32b-0414": {
   "config": "https://huggingface.co/zai-org/GLM-4-32B-0414/raw/main/config.json"
  },
@@ -561,6 +584,10 @@
   "page": "https://docs.bigmodel.cn/cn/guide/models/vlm/glm-4.6v.md"
  },
  "glm-4-6v-flash": {},
+ "glm-4-6v-flashx": {
+  "code": "glm-4.6v-flashx",
+  "page": "https://docs.bigmodel.cn/cn/guide/models/vlm/glm-4.6v.md"
+ },
  "glm-4-7": {
   "code": "glm-4.7",
   "config": "https://huggingface.co/zai-org/GLM-4.7/raw/main/config.json",
@@ -568,6 +595,10 @@
  },
  "glm-4-7-flash": {
   "config": "https://huggingface.co/zai-org/GLM-4.7-Flash/raw/main/config.json"
+ },
+ "glm-4-7-flashx": {
+  "code": "glm-4.7-flashx",
+  "page": "https://docs.bigmodel.cn/cn/guide/models/text/glm-4.7.md"
  },
  "glm-4-9b": {
   "config": "https://huggingface.co/zai-org/glm-4-9b/raw/main/config.json"
@@ -586,14 +617,28 @@
   "code": "glm-4-flash-250414",
   "page": "https://docs.bigmodel.cn/cn/guide/models/text/glm-4.md"
  },
+ "glm-4-flashx-250414": {
+  "code": "glm-4-flashx-250414",
+  "page": "https://docs.bigmodel.cn/cn/guide/models/text/glm-4.md"
+ },
+ "glm-4-long": {
+  "code": "glm-4-long",
+  "page": "https://docs.bigmodel.cn/cn/guide/models/text/glm-4-long.md"
+ },
  "glm-4-plus": {
   "code": "glm-4-plus",
   "page": "https://docs.bigmodel.cn/cn/guide/models/text/glm-4.md"
+ },
+ "glm-4-voice": {
+  "code": "glm-4-voice",
+  "page": "https://docs.bigmodel.cn/cn/guide/models/sound-and-video/glm-4-voice.md"
  },
  "glm-4-voice-9b": {},
  "glm-4v-9b": {
   "config": "https://huggingface.co/zai-org/glm-4v-9b/raw/main/config.json"
  },
+ "glm-4v-flash": {},
+ "glm-4v-plus-0111": {},
  "glm-5": {
   "code": "glm-5",
   "config": "https://huggingface.co/zai-org/GLM-5/raw/main/config.json",
@@ -663,6 +708,10 @@
  },
  "glm-z1-flash": {
   "code": "glm-z1-flash",
+  "page": "https://docs.bigmodel.cn/cn/guide/models/text/glm-z1.md"
+ },
+ "glm-z1-flashx": {
+  "code": "glm-z1-flashx",
   "page": "https://docs.bigmodel.cn/cn/guide/models/text/glm-z1.md"
  },
  "glm-z1-rumination-32b-0414": {},
@@ -998,6 +1047,8 @@
   "code": "gpt-transcribe",
   "page": "https://developers.openai.com/api/docs/models/gpt-transcribe.md"
  },
+ "i2v-01-live": {},
+ "image-01-live": {},
  "imagen-3-0-generate-002": {},
  "imagen-4-fast": {},
  "imagen-4-standard": {},
@@ -1147,7 +1198,12 @@
  "mimo-vl-7b-sft": {},
  "mimo-vl-7b-sft-2508": {},
  "minimax-h3": {},
+ "minimax-h3-highspeed": {},
  "minimax-h3-image": {},
+ "minimax-h3-image-highspeed": {},
+ "minimax-h3-lite": {},
+ "minimax-h3-max": {},
+ "minimax-hailuo-2-3-fast": {},
  "minimax-m1": {
   "config": "https://huggingface.co/MiniMaxAI/MiniMax-M1-80k/raw/main/config.json"
  },
@@ -1544,6 +1600,7 @@
  "recurrentgemma-2b-it": {},
  "recurrentgemma-9b": {},
  "recurrentgemma-9b-it": {},
+ "s2v-01": {},
  "seed-coder-8b-base": {},
  "seed-coder-8b-instruct": {},
  "seed-coder-8b-reasoning": {},

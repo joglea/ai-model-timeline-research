@@ -190,6 +190,53 @@ class CollectorTests(unittest.TestCase):
             self.assertEqual(db.execute("SELECT count(*) FROM price_observations").fetchone()[0],observed)
             self.assertFalse(db.execute('PRAGMA foreign_key_check').fetchall())
 
+    def test_archive_migration_keeps_live_prices_and_checks_independent(self):
+        with server.connect() as db:
+            db.execute('ALTER TABLE model_specs DROP COLUMN historical_price')
+        specs.setup()
+        specs.setup()
+        item='dall-e-3'
+        stamp='2027-02-03T08:00:00+08:00'
+        prior=server.price_history()
+        archive=dict(day='2024-08-01',authority='archive',note='存档',
+                     tables=[sources.table(['价格'],[['$0.04 / image']])])
+        def apply(sheet):
+            with server.connect() as db:
+                record=sources.row(item,82,'存档','https://example.com/archive',historical_price=sheet)
+                specs.update(db,[('catalog',[record],'')],stamp)
+        apply(archive)
+        apply(dict(archive,day='2024-02-30'))
+        apply(dict(archive,tables=[dict(head=['单价'],rows=[['1','2']])]))
+        def spec():
+            return next(m['spec'] for m in server.catalog(False)['models'] if m['id']==item)
+        self.assertEqual(spec()['historical_price'],archive)
+        self.assertIsNone(spec()['api_price'])
+        server.initialize()
+        self.assertEqual(prior,server.price_history())
+        with server.connect() as db:
+            quote=sources.row(item,100,'现价','https://example.com/current',api_price=sources.standard(2,3))
+            specs.update(db,[('live',[quote],'')],stamp)
+        apply(archive)
+        self.assertEqual(spec()['api_price'],sources.standard(2,3))
+        self.assertEqual(spec()['historical_price'],archive)
+        self.assertEqual(server.price_history()[item][-1]['days'],['2027-02-03'])
+
+    def test_pending_price_refresh_does_not_publish_a_model_or_invent_dates(self):
+        cat=specs.read_catalog()
+        code='CogVideoX-Flash'
+        self.assertIn(code,[p['api_id'] for p in cat['pending']])
+        doc='| 模型名称 | 单价 |\n|---|---|\n| CogVideoX-Flash | 1 元/次 |'
+        rows=list(sources.jobs(cat)['glmpr'](lambda url:doc))
+        self.assertEqual(rows[0][0],(4,code))
+        with server.connect() as db:
+            specs.update(db,[('glmpr',rows,'')],'2027-02-03T08:00:00+08:00')
+        with server.connect() as db:
+            specs.update(db,[('glmpr',[],'offline')],'2027-02-04T08:00:00+08:00')
+            p=db.execute('SELECT * FROM pending_api_specs WHERE api_id=?',(code,)).fetchone()
+            self.assertEqual(p['checked_on'],'2027-02-03')
+            self.assertIn('1 元/次',p['api_price'])
+            self.assertFalse(db.execute('SELECT 1 FROM models WHERE api_id=?',(code,)).fetchone())
+
     def test_dated_endpoints_do_not_collapse_into_the_family(self):
         table='<span>202609</span><table>'
         for code in ['doubao-seed-2-1-pro-260915','doubao-seed-2-1-pro-260628']:

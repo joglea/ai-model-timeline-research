@@ -70,8 +70,9 @@ def catalog(local=True,details=True):
             for s in rows("SELECT * FROM model_specs"):
                 m = models[s.pop("model_id")]
                 s['evidence'] = json.loads(s['evidence'])
-                if s['api_price']:
-                    s['api_price'] = json.loads(s['api_price'])
+                for field in ('api_price','historical_price'):
+                    if s.get(field):
+                        s[field] = json.loads(s[field])
                 for field in ('context_len','max_output'):
                     m[field] = s[field] or m[field]
                 m['spec'] = s

@@ -189,7 +189,7 @@ pm2 save
 
 ## 日期和数据库
 
-“全部记录”每个版本展示一个主要节点。“模型发布”排除仅有研究、模型卡、平台上架或下线资料的版本。另可分别查 API 上线、开放权重、平台上线、研究发布或模型卡记录。日期保留原始精度，只有月份时不推算具体日期。历史模型卡记录按官方仓库的 README 提交时间标注。点击型号可查看多条记录和出处。
+“全部记录”每个版本展示一个主要节点。“模型发布”排除仅有研究、模型卡、平台上架或下线资料的版本。另可分别查 API 上线、开放权重、平台上线、研究发布或模型卡记录。日期保留原始精度，只有月份时不推算具体日期。模型卡记录包含官方仓库、厂商文档存档、第三方目录和实测记录。点击型号可查看日期依据和出处。
 
 - `vendors`、`models`、`events` 分别保存厂商、版本、时间记录。`sources` 与 `evidence` 保存原文及关联关系。每个版本仅一个主要节点，每条记录需有来源。部分型号附有上下文、输出上限或每百万 tokens 的美元首发价格，未核实的字段留空。
 - `collection_log` 记录每个入口的时间、结果、识别和新增数及报错，`imports` 记录导入关联。用 SQLite 查询最近结果可执行 `SELECT * FROM collection_log ORDER BY id DESC LIMIT 20;`。
@@ -209,6 +209,8 @@ pm2 save
 - `input_types` 与 `output_types` 支持多种模态。若只能从用途推断，页面会标明“按任务归类”，对应证据等级为 5。模型卡的任务标签表示主要模态，未必包含全部可选模态。
 - `openness` 区分开放权重、未开放权重、只核实了 API 与未知。另有 `license`、`weights_url`、`features` 和 `availability`。公开权重不意味着公开训练数据，也不能单凭权重状态判断能否商用。
 - `api_price` 存放 JSON 表格，分别保留区域、币种、计价方式及阶梯条件。历史发售价仍在 `models.launch_price`。`price_history` 记录本站收录到的报价表版本，原始采集结果、来源或解析更正都可能产生新版本。记录时间不等同于调价生效时间。
+- `historical_price` 保留有日期的历史价表或免费试用说明，来源见 `evidence.historical_price`。模型列表可筛选“有历史价表”。历史金额单独保存在 `price_events` 供走势图使用，历史价表不写入当日观测，不参与当前费用计算。
+- `pending_api_specs` 保存已有厂商报价、仍缺可靠日期的 API 名称。每日采集只按对应厂商的价表更新报价。核实日期并收录同厂商、同 API ID 的正式记录后，采集程序会在取得报价时移除对应待核项。
 - `evidence` 是按字段保存的来源、链接、优先级及记录日期。优先采用官网、模型卡和官方仓库。缺失项补充 [Models.dev](https://models.dev/)、[LiteLLM](https://github.com/BerriAI/litellm/blob/main/model_prices_and_context_window.json) 和 [OpenRouter](https://openrouter.ai/models) 的参考资料。已下线型号可能保留旧报价。第三方托管规格与厂商服务可能有差异。
 - `spec_log` 按检查项保留运行结果。按字段合并时失败的检查不清空旧数据，下一次会单独重试。若某个官网持续失败，应核对字段来源日期和该网站页面结构。缓存目录 `.spec-cache` 仅用于 HTTP 条件请求。
 - `spec_sources.py` 包含解析和型号匹配逻辑，`spec_pages.json` 保存已核对的单型号文档与公开配置链接，`spec_archive.json` 保存补录的历史资料。每日运行会读取新的公告、官网规格表、公开目录和仓库，一旦有匹配版本即补全数据。历史补录条目本身是固定快照，官网目录未列出的新名称可能仍需要手动补配。
@@ -224,7 +226,7 @@ LEFT JOIN model_specs s ON s.model_id=m.id
 ORDER BY v.position, m.name;
 ```
 
-[分厂商覆盖情况](spec-report.md)按核查日期统计。[逐型号核查表](model-audit.csv)列出本轮变更、各字段和待核项。页面的“数据说明”显示当前采集检查状态。
+[分厂商覆盖情况](spec-report.md)按核查日期统计。[逐型号核查表](model-audit.csv)列出本轮变更、各字段和待核项。[本轮核对表](price-review.csv)逐项列出原先 176 个缺价版本和 36 个待核名称的证据与结果。[待核清单](pending-api.csv)保留仍缺确切日期的记录。页面的“数据说明”显示当前采集检查状态。
 
 本次快照覆盖 12 家厂商。已有的数据库先备份，再运行 `python -X utf8 collect.py --history` 同步发布记录和规格。新建数据库会从 `catalog.sql` 恢复公开目录和已有的逐日价格观测。日期仅能确认到系列的记录标为“系列发布”。厂商仓库创建日期使用 UTC，标为“模型卡记录”，不会计入“模型发布”筛选。
 
